@@ -456,6 +456,40 @@ router.get('/latest', async (req, res) => {
 });
 
 // Получить все предметы
+// Количество тестов/вопросов по предметам меняется только при правках в админке
+const SUBJECT_COUNTS_TTL_MS = 60 * 1000;
+let subjectCountsCache = { at: 0, tests: new Map(), questions: new Map() };
+let subjectCountsPending = null;
+
+function getSubjectCounts() {
+  if (Date.now() - subjectCountsCache.at < SUBJECT_COUNTS_TTL_MS) {
+    return Promise.resolve(subjectCountsCache);
+  }
+  if (!subjectCountsPending) {
+    const { sequelize } = require('../models');
+    subjectCountsPending = sequelize.query(
+      `SELECT t."subjectId" AS "subjectId",
+              COUNT(DISTINCT t.id)::int AS tests,
+              COUNT(q.id)::int AS questions
+       FROM "Tests" t
+       LEFT JOIN "Questions" q ON q."testId" = t.id
+       WHERE t."subjectId" IS NOT NULL
+       GROUP BY t."subjectId"`,
+      { type: require('sequelize').QueryTypes.SELECT }
+    ).then((rows) => {
+      subjectCountsCache = {
+        at: Date.now(),
+        tests: new Map(rows.map((r) => [Number(r.subjectId), Number(r.tests)])),
+        questions: new Map(rows.map((r) => [Number(r.subjectId), Number(r.questions)]))
+      };
+      return subjectCountsCache;
+    }).finally(() => {
+      subjectCountsPending = null;
+    });
+  }
+  return subjectCountsPending;
+}
+
 router.get('/subjects', async (req, res) => {
   try {
     const programType = resolveProgramType(req);
@@ -578,41 +612,25 @@ router.get('/subjects', async (req, res) => {
     }
 
     const ids = subjects.map((s) => s.id);
-    let testCountMap = new Map();
-    let questionCountMap = new Map();
-    if (ids.length) {
-      const testRows = await Test.findAll({
-        attributes: ['subjectId', [require('sequelize').fn('COUNT', require('sequelize').col('id')), 'count']],
-        where: { subjectId: { [Op.in]: ids } },
-        group: ['subjectId'],
-        raw: true
-      });
-      testCountMap = new Map(testRows.map((r) => [Number(r.subjectId), Number(r.count)]));
-
-      const { sequelize } = require('../models');
-      const qRows = await sequelize.query(
-        `SELECT t."subjectId" AS "subjectId", COUNT(q.id)::int AS count
-         FROM "Questions" q
-         INNER JOIN "Tests" t ON t.id = q."testId"
-         WHERE t."subjectId" IN (:ids)
-         GROUP BY t."subjectId"`,
-        { replacements: { ids }, type: require('sequelize').QueryTypes.SELECT }
-      );
-      questionCountMap = new Map(qRows.map((r) => [Number(r.subjectId), Number(r.count)]));
-    }
-
-    let favoriteSubjectIds = new Set();
     const userId = tryGetUserIdFromRequest(req);
-    if (userId && ids.length) {
-      try {
-        const { CatalogFavorite } = require('../models');
-        const favs = await CatalogFavorite.findAll({
-          where: { userId, itemType: 'subject', itemId: { [Op.in]: ids } },
-          attributes: ['itemId']
-        });
-        favoriteSubjectIds = new Set(favs.map((f) => Number(f.itemId)));
-      } catch (_) { /* table may not exist yet */ }
-    }
+    const [counts, favoriteSubjectIds] = await Promise.all([
+      getSubjectCounts(),
+      (async () => {
+        if (!userId || !ids.length) return new Set();
+        try {
+          const { CatalogFavorite } = require('../models');
+          const favs = await CatalogFavorite.findAll({
+            where: { userId, itemType: 'subject', itemId: { [Op.in]: ids } },
+            attributes: ['itemId']
+          });
+          return new Set(favs.map((f) => Number(f.itemId)));
+        } catch (_) {
+          return new Set(); /* table may not exist yet */
+        }
+      })()
+    ]);
+    const testCountMap = counts.tests;
+    const questionCountMap = counts.questions;
 
     res.json(subjects.map((s) => {
       const json = s.toJSON();
@@ -1963,7 +1981,6 @@ router.get('/tests/:testId/progress', async (req, res) => {
 
 // Получить конкретный тест
 router.get('/tests/:testId', async (req, res) => {
-  console.log(`📥 GET /tests/${req.params.testId} - Запрос полного теста`);
   try {
     const test = await Test.findByPk(req.params.testId, {
       include: [{
@@ -2031,39 +2048,6 @@ router.get('/tests/:testId', async (req, res) => {
       );
     }
     
-    // Логируем для отладки - проверяем формат isCorrect для всех вопросов
-    if (testData.Questions && testData.Questions.length > 0) {
-      console.log(`📊 Загружен тест ${testData.id}, всего вопросов: ${testData.Questions.length}`);
-      
-      testData.Questions.forEach((q, idx) => {
-        if (idx < 5 && q.Answers && q.Answers.length > 0) { // Логируем первые 5 вопросов
-          const correctAnswers = q.Answers.filter(a => a.isCorrect === true);
-          const hasCorrect = correctAnswers.length > 0;
-          
-          console.log(`🔍 Question ${q.id} (${idx + 1}/${testData.Questions.length}):`, {
-            questionId: q.id,
-            questionText: q.text?.substring(0, 50),
-            hasCorrectAnswer: hasCorrect,
-            correctAnswersCount: correctAnswers.length,
-            answersCount: q.Answers.length,
-            answers: q.Answers.map(a => ({
-              id: a.id,
-              isCorrect: a.isCorrect,
-              isCorrectType: typeof a.isCorrect,
-              isCorrectValue: a.isCorrect,
-              isCorrectStringified: String(a.isCorrect),
-              isCorrectDefined: a.isCorrect !== undefined && a.isCorrect !== null,
-              text: a.text?.substring(0, 30)
-            }))
-          });
-          
-          if (!hasCorrect) {
-            console.error(`❌ ВНИМАНИЕ: Question ${q.id} не имеет правильных ответов после нормализации!`);
-          }
-        }
-      });
-    }
-
     res.json(testData);
   } catch (error) {
     console.error('Ошибка получения теста:', error);
@@ -2227,13 +2211,6 @@ router.post('/tests/:testId/check', async (req, res) => {
   } catch (error) {
     return res.status(500).json({ error: 'Ошибка проверки доступа' });
   }
-  
-  const logMsg = `\n=== CHECK TEST START ===\nTest ID: ${req.params.testId}\nIs Free: ${isFreeTest}\nUser ID: ${userId || 'anonymous'}\nQuestions: ${req.body.questionIds?.length || 0}\nAnswers: ${Object.keys(req.body.answers || {}).length}\n=======================\n`;
-  
-  // Пробуем все способы логирования
-  console.error(logMsg); // stderr всегда выводится
-  process.stderr.write(logMsg); // Явный вывод в stderr
-  process.stdout.write(logMsg); // Явный вывод в stdout
   
   console.log(`📥 POST /tests/${req.params.testId}/check - Проверка ответов`, {
     userId: userId || 'anonymous',
