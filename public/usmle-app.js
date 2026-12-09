@@ -178,7 +178,7 @@
         if (requireAuth) {
             const token = localStorage.getItem('token');
             if (!token || !window.currentUser) {
-                window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+                window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
                 return false;
             }
         }

@@ -564,6 +564,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
 
     // Загрузка пользователя (один запрос /auth/me на страницу; повторные вызовы ждут тот же запрос)
     let loadUserPromise = null;
+    let sessionExpired = false;
     function loadUser({ force = false } = {}) {
         if (loadUserPromise && !force) return loadUserPromise;
         loadUserPromise = (async () => {
@@ -790,6 +791,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 pendingBroadcastAlerts = [];
                 // Токен невалидный
                 if (response.status === 401) {
+                    sessionExpired = true;
                     currentUser = null;
                     currentToken = null;
                     localStorage.removeItem('token');
@@ -2838,14 +2840,16 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 const testResponse = await fetch(`${API_URL}/tests/tests/${currentTestId}`, { headers });
                 if (testResponse.status === 401 || testResponse.status === 403) {
                     let programHint = getProgramType();
+                    let reason = '';
                     try {
                         const errBody = await testResponse.json();
+                        reason = errBody.error || '';
                         if (errBody.programType === 'usmle' || errBody.code === 'USMLE_SUBSCRIPTION_REQUIRED'
                             || String(errBody.error || '').toLowerCase().includes('usmle')) {
                             programHint = 'usmle';
                         }
                     } catch (_) { /* ignore */ }
-                    showSubscriptionRequiredModal(programHint);
+                    if (!(await showSubscriptionRequiredModal(programHint, reason))) return;
                     setTimeout(() => {
                         if (document.referrer && document.referrer.includes(window.location.origin)) {
                             history.back();
@@ -2860,7 +2864,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 }
             }
             if (test && !canAccessTest(test)) {
-                showSubscriptionRequiredModal(test.programType || getProgramType());
+                if (!(await showSubscriptionRequiredModal(test.programType || getProgramType()))) return;
                 setTimeout(() => {
                     if (document.referrer && document.referrer.includes(window.location.origin)) {
                         history.back();
@@ -2975,14 +2979,16 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 const testResponse = await fetch(`${API_URL}/tests/tests/${currentTestId}`, { headers });
                 if (testResponse.status === 401 || testResponse.status === 403) {
                     let programHint = getProgramType();
+                    let reason = '';
                     try {
                         const errBody = await testResponse.json();
+                        reason = errBody.error || '';
                         if (errBody.programType === 'usmle' || errBody.code === 'USMLE_SUBSCRIPTION_REQUIRED'
                             || String(errBody.error || '').toLowerCase().includes('usmle')) {
                             programHint = 'usmle';
                         }
                     } catch (_) { /* ignore */ }
-                    showSubscriptionRequiredModal(programHint);
+                    showSubscriptionRequiredModal(programHint, reason);
                     return;
                 }
                 if (testResponse.ok) {
@@ -3050,7 +3056,8 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                     if (errBody.error) errMsg = errBody.error;
                     if (response.status === 401 || response.status === 403) {
                         showSubscriptionRequiredModal(
-                            String(errMsg).toLowerCase().includes('usmle') ? 'usmle' : getProgramType()
+                            String(errMsg).toLowerCase().includes('usmle') ? 'usmle' : getProgramType(),
+                            errMsg
                         );
                         return;
                     }
@@ -6437,8 +6444,38 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         }, 50);
     }
 
-    function showSubscriptionRequiredModal(programHint) {
+    function redirectToLoginAfterSessionExpired() {
+        localStorage.removeItem('token');
+        showNotification('Сессия истекла. Войдите снова — подписка сохранена.', 'error');
+        const next = window.location.pathname + window.location.search;
+        setTimeout(() => {
+            window.location.href = `/login?next=${encodeURIComponent(next)}`;
+        }, 800);
+    }
+
+    /**
+     * Сервер отказал в доступе к тесту. Окно подписки показываем, только если подписки действительно нет:
+     * отказ у подписчика означает истёкшую сессию (токен с лицом живёт до 4 дней) или другую причину.
+     * @returns {Promise<boolean>} true — показано окно подписки
+     */
+    async function showSubscriptionRequiredModal(programHint, reason) {
         const program = programHint === 'usmle' || getProgramType() === 'usmle' ? 'usmle' : 'university';
+        if (sessionExpired) {
+            redirectToLoginAfterSessionExpired();
+            return false;
+        }
+        if (localStorage.getItem('token')) {
+            await loadUser({ force: true });
+            if (sessionExpired) {
+                redirectToLoginAfterSessionExpired();
+                return false;
+            }
+            const hasAccess = program === 'usmle' ? hasActiveUsmleSubscription() : hasActiveSubscription();
+            if (hasAccess) {
+                showNotification(reason || 'Не удалось открыть тест. Обновите страницу и попробуйте ещё раз.', 'error');
+                return false;
+            }
+        }
         const modal = document.getElementById('registerModal');
         if (!modal) {
             window.location.href = currentUser ? subscriptionsUrl(program) : '/register';
@@ -6490,6 +6527,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             const closeBtn = document.getElementById('registerModalClose');
             if (closeBtn) closeBtn.addEventListener('click', closeRegisterModal);
         }
+        return true;
     }
 
     function showRegisterModal() {
