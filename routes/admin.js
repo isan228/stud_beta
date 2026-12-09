@@ -908,12 +908,15 @@ router.get('/dashboard/stats', adminAuth, requireFullAdmin, async (req, res) => 
         attributes: ['id', 'username', 'email', 'createdAt', 'status']
       }),
       TestResult.findAll({
+        attributes: ['id', 'userId', 'testId', 'score', 'totalQuestions', 'timeSpent', 'createdAt'],
         include: [{
           model: Test,
           as: 'Test',
+          attributes: ['id', 'name'],
           include: [{
             model: Subject,
-            as: 'Subject'
+            as: 'Subject',
+            attributes: ['id', 'name']
           }]
         }, {
           model: User,

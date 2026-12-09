@@ -562,6 +562,34 @@ function setupAdminSidebarUi() {
     if (backdrop) {
         backdrop.addEventListener('click', () => setAdminSidebarOpen(false));
     }
+    const statCardTabs = {
+        statTotalUsers: 'users',
+        statTotalSubjects: 'subjects',
+        statTotalTests: 'tests',
+        statTotalQuestions: 'questions',
+        statTotalResults: 'analytics',
+        statNewMessages: 'messages',
+        statNewDevices: 'devices',
+        statFreeRegistration: 'users',
+        statUniversityPaid: 'subscriptions',
+        statUsmlePaid: 'subscriptions',
+        statActiveUniversity: 'subscriptions',
+        statActiveUsmle: 'subscriptions'
+    };
+    Object.entries(statCardTabs).forEach(([id, tab]) => {
+        const card = document.getElementById(id)?.closest('.admin-stat-card');
+        if (!card) return;
+        card.setAttribute('data-tab-jump', tab);
+        card.setAttribute('role', 'button');
+        card.tabIndex = 0;
+        card.style.cursor = 'pointer';
+        card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                card.click();
+            }
+        });
+    });
     document.querySelectorAll('[data-tab-jump]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const tab = btn.getAttribute('data-tab-jump');
@@ -786,12 +814,12 @@ async function loadDashboard() {
                 uniBreakdownList.innerHTML = rows.map((uni) => `
                     <div class="admin-list-item">
                         <div>
-                            <strong>${uni.shortName || uni.name || 'Университет'}</strong>
+                            <strong>${escapeHtml(uni.shortName || uni.name || 'Университет')}</strong>
                             <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0.25rem 0 0;">
-                                ${uni.name && uni.shortName && uni.name !== uni.shortName ? uni.name : ''}
+                                ${uni.name && uni.shortName && uni.name !== uni.shortName ? escapeHtml(uni.name) : ''}
                             </p>
                         </div>
-                        <span style="font-weight: 700; font-size: 1.1rem;">${uni.paidUsers || 0}</span>
+                        <span style="font-weight: 700; font-size: 1.1rem;">${Number(uni.paidUsers) || 0}</span>
                     </div>
                 `).join('');
             } else {
@@ -835,15 +863,15 @@ async function loadDashboard() {
                             'archived': 'var(--text-secondary)'
                         };
                         return `
-                            <div class="admin-list-item" onclick="viewMessage(${msg.id})" style="cursor: pointer;">
+                            <div class="admin-list-item" onclick="viewMessage(${Number(msg.id)})" style="cursor: pointer;">
                                 <div>
-                                    <strong>${msg.name}</strong>
+                                    <strong>${escapeHtml(msg.name)}</strong>
                                     <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0.25rem 0 0;">
-                                        ${getMessageSubjectLabel(msg)} - ${msg.email}
+                                        ${escapeHtml(getMessageSubjectLabel(msg))} - ${escapeHtml(msg.email)}
                                     </p>
                                     ${isTestErrorMessage(msg) ? '<span style="display: inline-block; margin-top: 0.35rem; background: #dc2626; color: #fff; padding: 0.12rem 0.5rem; border-radius: 0.25rem; font-size: 0.7rem; font-weight: 600;">ОШИБКА В ВОПРОСЕ</span>' : ''}
                                     <p style="color: var(--text-secondary); font-size: 0.8rem; margin: 0.25rem 0 0; max-width: 500px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                                        ${msg.message}
+                                        ${escapeHtml(msg.message)}
                                     </p>
                                 </div>
                                 <div style="text-align: right;">
@@ -851,7 +879,7 @@ async function loadDashboard() {
                                         ${date.toLocaleDateString('ru-RU')}
                                     </span>
                                     <span style="color: ${statusColors[msg.status] || 'var(--text-muted)'}; font-size: 0.75rem; font-weight: 600; margin-top: 0.25rem; display: block;">
-                                        ${statusLabels[msg.status] || msg.status}
+                                        ${escapeHtml(statusLabels[msg.status] || msg.status)}
                                     </span>
                                 </div>
                             </div>
@@ -872,8 +900,8 @@ async function loadDashboard() {
                 return `
                     <div class="admin-list-item">
                         <div>
-                            <strong>${user.username}</strong>
-                            <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0.25rem 0 0;">${user.email}</p>
+                            <strong>${escapeHtml(user.username)}</strong>
+                            <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0.25rem 0 0;">${escapeHtml(user.email)}</p>
                         </div>
                         <span style="color: var(--text-muted); font-size: 0.875rem;">
                             ${date.toLocaleDateString('ru-RU')}
@@ -890,13 +918,15 @@ async function loadDashboard() {
         if (data.recentResults && data.recentResults.length > 0) {
             recentResultsList.innerHTML = data.recentResults.map(result => {
                 const date = new Date(result.createdAt);
-                const percentage = Math.round((result.score / result.totalQuestions) * 100);
+                const percentage = result.totalQuestions > 0
+                    ? Math.round((result.score / result.totalQuestions) * 100)
+                    : 0;
                 return `
                     <div class="admin-list-item">
                         <div>
-                            <strong>${result.Test?.name || 'Неизвестный тест'}</strong>
+                            <strong>${escapeHtml(result.Test?.name || 'Неизвестный тест')}</strong>
                             <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0.25rem 0 0;">
-                                ${result.User?.username || 'Неизвестный'} - ${result.score}/${result.totalQuestions} (${percentage}%)
+                                ${escapeHtml(result.User?.username || 'Неизвестный')} - ${Number(result.score) || 0}/${Number(result.totalQuestions) || 0} (${percentage}%)
                             </p>
                         </div>
                         <span style="color: var(--text-muted); font-size: 0.875rem;">
@@ -956,10 +986,10 @@ function renderDeviceAlerts() {
         return `
             <div class="admin-list-item" style="${alert.isRead ? 'opacity: 0.75;' : 'border-left: 4px solid var(--primary-color);'}">
                 <div style="flex: 1;">
-                    <strong>${alert.username}</strong>
-                    <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0.25rem 0 0;">${alert.email}</p>
-                    <p style="color: var(--text-secondary); font-size: 0.8rem; margin: 0.25rem 0 0;">IP: ${alert.ipAddress || 'unknown'}</p>
-                    <p style="color: var(--text-secondary); font-size: 0.8rem; margin: 0.25rem 0 0;">${shortUa}</p>
+                    <strong>${escapeHtml(alert.username)}</strong>
+                    <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0.25rem 0 0;">${escapeHtml(alert.email)}</p>
+                    <p style="color: var(--text-secondary); font-size: 0.8rem; margin: 0.25rem 0 0;">IP: ${escapeHtml(alert.ipAddress || 'unknown')}</p>
+                    <p style="color: var(--text-secondary); font-size: 0.8rem; margin: 0.25rem 0 0;">${escapeHtml(shortUa)}</p>
                 </div>
                 <div style="text-align: right; min-width: 170px;">
                     <span style="display: block; color: var(--text-muted); font-size: 0.8rem; margin-bottom: 0.5rem;">
@@ -967,7 +997,7 @@ function renderDeviceAlerts() {
                     </span>
                     ${alert.isRead
                         ? '<span style="font-size: 0.75rem; color: var(--text-muted);">Прочитано</span>'
-                        : `<button class="btn btn-secondary btn-sm" onclick="markDeviceAlertRead(${alert.id})">Отметить прочитанным</button>`
+                        : `<button class="btn btn-secondary btn-sm" onclick="markDeviceAlertRead(${Number(alert.id)})">Отметить прочитанным</button>`
                     }
                 </div>
             </div>
@@ -9004,18 +9034,18 @@ async function loadMessages(page = 1) {
                 const isNew = msg.status === 'new';
                 const isTestError = isTestErrorMessage(msg);
                 return `
-                    <div class="admin-list-item ${isNew ? 'new-message' : ''}" onclick="viewMessage(${msg.id})" style="cursor: pointer; ${isNew ? 'border-left: 4px solid var(--primary-color);' : ''}">
+                    <div class="admin-list-item ${isNew ? 'new-message' : ''}" onclick="viewMessage(${Number(msg.id)})" style="cursor: pointer; ${isNew ? 'border-left: 4px solid var(--primary-color);' : ''}">
                         <div style="flex: 1;">
                             <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
-                                <strong>${msg.name}</strong>
+                                <strong>${escapeHtml(msg.name)}</strong>
                                 ${isNew ? '<span style="background: var(--primary-color); color: white; padding: 0.125rem 0.5rem; border-radius: 0.25rem; font-size: 0.75rem; font-weight: 600;">НОВОЕ</span>' : ''}
                                 ${isTestError ? '<span style="background: #dc2626; color: #fff; padding: 0.125rem 0.5rem; border-radius: 0.25rem; font-size: 0.72rem; font-weight: 600;">ОШИБКА В ВОПРОСЕ</span>' : ''}
                             </div>
                             <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0.25rem 0;">
-                                ${msg.email} • ${getMessageSubjectLabel(msg)}
+                                ${escapeHtml(msg.email)} • ${escapeHtml(getMessageSubjectLabel(msg))}
                             </p>
                             <p style="color: var(--text-secondary); font-size: 0.875rem; margin: 0.5rem 0 0; max-width: 600px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
-                                ${msg.message}
+                                ${escapeHtml(msg.message)}
                             </p>
                         </div>
                         <div style="text-align: right; min-width: 120px;">
