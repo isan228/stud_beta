@@ -780,6 +780,10 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             if (response.ok) {
                 const data = await response.json();
                 currentUser = data.user;
+                if (data.token) {
+                    currentToken = data.token;
+                    localStorage.setItem('token', data.token);
+                }
                 refreshAccountSecurityAlerts();
                 updateUI();
                 maybePromptFaceEnroll();

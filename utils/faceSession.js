@@ -3,8 +3,12 @@ const jwt = require('jsonwebtoken');
 const { FaceProfile } = require('../models');
 const { getLoginMethods } = require('./loginMethods');
 
-/** Пользователь с привязанным лицом обязан подтверждать его не реже этого срока. */
-const FACE_REVERIFY_MS = 4 * 24 * 60 * 60 * 1000;
+/**
+ * Пользователь с привязанным лицом обязан подтверждать его не реже этого срока.
+ * FACE_REVERIFY_DAYS в .env (например 4); не задано или 0 — срок отключён, сессия 30 дней.
+ */
+const FACE_REVERIFY_DAYS = Number(process.env.FACE_REVERIFY_DAYS) || 0;
+const FACE_REVERIFY_MS = FACE_REVERIFY_DAYS * 24 * 60 * 60 * 1000;
 const MIN_SESSION_SECONDS = 5 * 60;
 const MAX_TRUSTED = 20;
 
@@ -54,7 +58,7 @@ async function getFaceCheckReason(userId, req) {
   const profile = await FaceProfile.findOne({ where: { userId } });
   if (!profile) return null;
   const last = profile.lastVerifiedAt ? new Date(profile.lastVerifiedAt).getTime() : 0;
-  if (!last || Date.now() - last >= FACE_REVERIFY_MS) return 'expired';
+  if (FACE_REVERIFY_MS > 0 && (!last || Date.now() - last >= FACE_REVERIFY_MS)) return 'expired';
   const { sigs, ips } = profile.trustedDevices;
   if (!sigs.includes(getDeviceSignature(req)) || !ips.includes(getClientIp(req))) return 'new_device';
   return null;
@@ -66,7 +70,7 @@ async function getFaceCheckReason(userId, req) {
  */
 async function signUserSession(userId, { fresh = false } = {}) {
   let expiresIn = '30d';
-  if (!(await getLoginMethods()).faceStepUp) {
+  if (FACE_REVERIFY_MS <= 0 || !(await getLoginMethods()).faceStepUp) {
     return jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn });
   }
   const profile = await FaceProfile.findOne({ where: { userId }, attributes: ['lastVerifiedAt'] });

@@ -822,7 +822,12 @@ router.get('/me', require('../middleware/auth'), async (req, res) => {
     payload.telegramEnabled = loginMethods.telegram;
     payload.telegramLinked = payload.telegramEnabled ? telegramCount > 0 : false;
 
-    res.json({ user: payload });
+    const body = { user: payload };
+    const decoded = jwt.decode(req.header('Authorization')?.replace('Bearer ', '') || '');
+    if (decoded?.exp && decoded.exp * 1000 - Date.now() < 25 * 24 * 60 * 60 * 1000) {
+      body.token = await signUserSession(user.id);
+    }
+    res.json(body);
   } catch (error) {
     console.error('Ошибка получения пользователя:', error);
     res.status(500).json({ error: 'Ошибка сервера' });
