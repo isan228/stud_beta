@@ -562,14 +562,19 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         if (profileLink) profileLink.classList.add('nav-link-hidden-desktop');
     }
 
-    // Загрузка пользователя
-    async function loadUser() {
-        const token = localStorage.getItem('token');
-        if (token) {
-            currentToken = token;
-            await fetchUser();
-        }
-        return currentUser !== null;
+    // Загрузка пользователя (один запрос /auth/me на страницу; повторные вызовы ждут тот же запрос)
+    let loadUserPromise = null;
+    function loadUser({ force = false } = {}) {
+        if (loadUserPromise && !force) return loadUserPromise;
+        loadUserPromise = (async () => {
+            const token = localStorage.getItem('token');
+            if (token) {
+                currentToken = token;
+                await fetchUser();
+            }
+            return currentUser !== null;
+        })();
+        return loadUserPromise;
     }
 
     const FACE_PROMPT_SNOOZE_KEY = 'faceEnrollSnoozed';
@@ -774,7 +779,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             if (response.ok) {
                 const data = await response.json();
                 currentUser = data.user;
-                await refreshAccountSecurityAlerts();
+                refreshAccountSecurityAlerts();
                 updateUI();
                 maybePromptFaceEnroll();
                 maybePromptTelegramLink();
@@ -1616,7 +1621,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 break;
             case 'tests':
                 // Загружаем предметы, если мы на странице tests.html
-                if (document.getElementById('subjectsList')) {
+                if (document.getElementById('subjectsList') && !window.__testsHubActive) {
                     loadSubjects();
                 }
                 break;

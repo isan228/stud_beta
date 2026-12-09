@@ -802,7 +802,13 @@ router.get('/me', require('../middleware/auth'), async (req, res) => {
     }
     
     const payload = user.toJSON();
-    const adminLinked = await isAdminLinkedUser(user);
+    const [adminLinked, referralCount, loginMethods, faceCount, telegramCount] = await Promise.all([
+      isAdminLinkedUser(user),
+      User.count({ where: { referredBy: user.id } }),
+      getPublicLoginMethods(),
+      FaceProfile.count({ where: { userId: user.id } }),
+      TelegramLink.count({ where: { userId: user.id } })
+    ]);
     const ugc = isUgcAccount(user);
     payload.isAdminAccount = adminLinked;
     payload.isUgc = ugc;
@@ -810,15 +816,11 @@ router.get('/me', require('../middleware/auth'), async (req, res) => {
     payload.usmleSubscriptionActive = ugc || adminLinked || isSubscriptionActive(user.usmleSubscriptionEndDate);
 
     // Для UGC (и любого пользователя с рефералами) — количество приглашённых
-    const referralCount = await User.count({ where: { referredBy: user.id } });
     payload.referralCount = referralCount;
-    const loginMethods = await getPublicLoginMethods();
     payload.faceEnabled = loginMethods.face;
-    payload.hasFaceId = (await FaceProfile.count({ where: { userId: user.id } })) > 0;
+    payload.hasFaceId = faceCount > 0;
     payload.telegramEnabled = loginMethods.telegram;
-    payload.telegramLinked = payload.telegramEnabled
-      ? (await TelegramLink.count({ where: { userId: user.id } })) > 0
-      : false;
+    payload.telegramLinked = payload.telegramEnabled ? telegramCount > 0 : false;
 
     res.json({ user: payload });
   } catch (error) {

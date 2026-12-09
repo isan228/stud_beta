@@ -296,6 +296,10 @@ sequelize.authenticate()
     console.log('Подключение к базе данных установлено');
     const { prepareSubscriptionPlansSchema } = require('./utils/prepareSubscriptionPlansSchema');
     await prepareSubscriptionPlansSchema();
+    // alter: true adds a duplicate UNIQUE index for every `unique: true` column on each start
+    if (process.env.DB_SYNC_ALTER !== 'true') {
+      return sequelize.sync();
+    }
     return sequelize.sync({ alter: true }).catch(async (syncErr) => {
       console.error('⚠️  sequelize.sync({ alter: true }) не удался:', syncErr.message);
       console.warn('   Пробуем sync без alter…');
