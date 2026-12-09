@@ -288,6 +288,13 @@
                             </div>
                         </div>
                         <div class="admin-stat-card">
+                            <div class="admin-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M8 10h8M8 13h5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></div>
+                            <div class="admin-stat-info">
+                                <div class="admin-stat-value" id="statChatsAwaiting">0</div>
+                                <div class="admin-stat-label">Чаты: ждут ответа</div>
+                            </div>
+                        </div>
+                        <div class="admin-stat-card">
                             <div class="admin-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M11 17h2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></div>
                             <div class="admin-stat-info">
                                 <div class="admin-stat-value" id="statNewDevices">0</div>
@@ -337,6 +344,11 @@
                         </div>
                         <h4 style="margin: 0 0 0.75rem; font-size: 1rem;">По университетам (кто оплатил)</h4>
                         <div id="universityPaidBreakdown" class="admin-list"></div>
+                    </div>
+
+                    <div class="admin-recent-section">
+                        <h3>Последние чаты</h3>
+                        <div id="recentChatsList" class="admin-list"></div>
                     </div>
 
                     <div class="admin-recent-section">
@@ -2721,7 +2733,7 @@
 
     <div id="notification" class="notification"></div>
     <script src="question-image-form.js"></script>
-    <script src="admin.js?v=20261209c"></script>
+    <script src="admin.js?v=20261209d"></script>
     <script src="admin-mail.js"></script>
     <!-- app.js не нужен на странице админки, чтобы избежать конфликтов -->
 </body>

@@ -1004,6 +1004,25 @@ router.get('/dashboard/stats', adminAuth, requireFullAdmin, async (req, res) => 
       }
     }
 
+    const lastChatRows = await sequelize.query(
+      `SELECT last.*, u.username, u.email
+       FROM (
+         SELECT DISTINCT ON ("userId") "userId", text, "isAdmin", "createdAt"
+         FROM "ChatMessages"
+         ORDER BY "userId", "createdAt" DESC
+       ) last
+       JOIN "Users" u ON u.id = last."userId"
+       ORDER BY last."createdAt" DESC`,
+      { type: QueryTypes.SELECT }
+    );
+    const chatUnreadMessages = await ChatMessage.count({ where: { isAdmin: false, isRead: false } });
+    const chatsAwaitingReply = lastChatRows.filter((row) => !row.isAdmin).length;
+    const recentChats = lastChatRows.slice(0, 5).map((row) => ({
+      user: { id: row.userId, username: row.username, email: row.email },
+      lastMessage: { text: String(row.text || '').slice(0, 200), isAdmin: row.isAdmin, createdAt: row.createdAt },
+      awaitingReply: !row.isAdmin
+    }));
+
     res.json({
       stats: {
         totalUsers,
@@ -1011,6 +1030,8 @@ router.get('/dashboard/stats', adminAuth, requireFullAdmin, async (req, res) => 
         totalTests,
         totalQuestions,
         totalResults,
+        chatUnreadMessages,
+        chatsAwaitingReply,
         freeRegistrationCount,
         universityPaidUsers: uniPaidUserIds.size,
         usmlePaidUsers: usmlePaidUserIds.size,
@@ -1026,7 +1047,8 @@ router.get('/dashboard/stats', adminAuth, requireFullAdmin, async (req, res) => 
         activeUsmle: activeUsmleSubs
       },
       recentUsers,
-      recentResults
+      recentResults,
+      recentChats
     });
   } catch (error) {
     console.error('Ошибка получения статистики:', error);

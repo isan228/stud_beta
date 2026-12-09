@@ -570,6 +570,7 @@ function setupAdminSidebarUi() {
         statTotalResults: 'analytics',
         statNewMessages: 'messages',
         statNewDevices: 'devices',
+        statChatsAwaiting: 'chats',
         statFreeRegistration: 'users',
         statUniversityPaid: 'subscriptions',
         statUsmlePaid: 'subscriptions',
@@ -794,6 +795,29 @@ async function loadDashboard() {
         document.getElementById('statTotalTests').textContent = stats.totalTests || 0;
         document.getElementById('statTotalQuestions').textContent = stats.totalQuestions || 0;
         document.getElementById('statTotalResults').textContent = stats.totalResults || 0;
+        const chatsAwaitingEl = document.getElementById('statChatsAwaiting');
+        if (chatsAwaitingEl) chatsAwaitingEl.textContent = stats.chatsAwaitingReply || 0;
+
+        const recentChatsList = document.getElementById('recentChatsList');
+        if (recentChatsList) {
+            const chats = Array.isArray(data.recentChats) ? data.recentChats : [];
+            recentChatsList.innerHTML = chats.length
+                ? chats.map((chat) => `
+                    <div class="admin-list-item" onclick="openChatFromDashboard(${Number(chat.user.id)})" style="cursor: pointer; ${chat.awaitingReply ? 'border-left: 4px solid var(--primary-color);' : ''}">
+                        <div style="min-width: 0;">
+                            <strong>${escapeHtml(chat.user.username)}</strong>
+                            ${chat.awaitingReply ? '<span style="display: inline-block; margin-left: 0.4rem; background: var(--primary-color); color: #fff; padding: 0.1rem 0.45rem; border-radius: 0.25rem; font-size: 0.7rem; font-weight: 600;">ЖДЁТ ОТВЕТА</span>' : ''}
+                            <p style="color: var(--text-secondary); font-size: 0.8rem; margin: 0.25rem 0 0; max-width: 500px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                ${chat.lastMessage.isAdmin ? 'Вы: ' : ''}${escapeHtml(chat.lastMessage.text)}
+                            </p>
+                        </div>
+                        <span style="color: var(--text-muted); font-size: 0.875rem; white-space: nowrap;">
+                            ${new Date(chat.lastMessage.createdAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                    </div>
+                `).join('')
+                : '<p style="color: var(--text-muted); text-align: center; padding: 2rem;">Чатов пока нет</p>';
+        }
 
         const breakdown = data.usersBreakdown || {};
         const freeEl = document.getElementById('statFreeRegistration');
@@ -9283,21 +9307,20 @@ async function loadAdminChats() {
             const preview = chat.lastMessage?.text || 'Нет сообщений';
             const unread = chat.unreadCount || 0;
             const activeClass = currentChatUserId === chat.user.id ? 'active' : '';
+            const awaitingReply = chat.lastMessage && !chat.lastMessage.isAdmin;
             return `
-                <div class="admin-list-item admin-chat-user ${activeClass}" onclick="openAdminChat(${chat.user.id})">
+                <div class="admin-list-item admin-chat-user ${activeClass}" onclick="openAdminChat(${Number(chat.user.id)})">
                     <div>
-                        <strong>${chat.user.username}</strong>
-                        <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.2rem;">${chat.user.email}</p>
-                        <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.3rem; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${preview}</p>
+                        <strong>${escapeHtml(chat.user.username)}</strong>
+                        <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.2rem;">${escapeHtml(chat.user.email)}</p>
+                        <p style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.3rem; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${chat.lastMessage?.isAdmin ? 'Вы: ' : ''}${escapeHtml(preview)}</p>
                     </div>
-                    ${unread > 0 ? `<span style="background: var(--danger-color); color: white; border-radius: 999px; padding: 0.15rem 0.5rem; font-size: 0.75rem; font-weight: 600;">${unread}</span>` : ''}
+                    ${unread > 0
+                        ? `<span style="background: var(--danger-color); color: white; border-radius: 999px; padding: 0.15rem 0.5rem; font-size: 0.75rem; font-weight: 600;">${unread}</span>`
+                        : (awaitingReply ? '<span style="background: var(--primary-color); color: #fff; border-radius: 0.25rem; padding: 0.1rem 0.4rem; font-size: 0.68rem; font-weight: 600;">ЖДЁТ ОТВЕТА</span>' : '')}
                 </div>
             `;
         }).join('');
-
-        if (!currentChatUserId && chats[0]) {
-            await openAdminChat(chats[0].user.id);
-        }
     } catch (error) {
         console.error('Ошибка загрузки чатов:', error);
         showNotification('Ошибка загрузки чатов', 'error');
@@ -9310,7 +9333,7 @@ function renderAdminChatMessages(messages) {
     const shouldStickToBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 80;
     messagesEl.innerHTML = (messages || []).map(msg => `
             <div class="admin-chat-bubble ${msg.isAdmin ? 'admin' : 'user'}">
-                ${msg.text}
+                ${escapeHtml(msg.text)}
                 <div style="margin-top: 0.3rem; font-size: 0.72rem; opacity: 0.75;">
                     ${new Date(msg.createdAt).toLocaleString('ru-RU')}
                 </div>
@@ -9333,6 +9356,11 @@ async function refreshAdminChatMessages(userId) {
         renderAdminChatMessages(data.messages);
     }
     return data;
+}
+
+function openChatFromDashboard(userId) {
+    switchTab('chats');
+    openAdminChat(userId);
 }
 
 async function openAdminChat(userId) {
