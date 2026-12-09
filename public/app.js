@@ -836,74 +836,9 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         renderHomeStudentHub();
     }
 
-    function shouldHideMobileBottomNav() {
-        const path = window.location.pathname || '';
-        if (path.includes('/admin') || path.includes('/redact')) return true;
-        if (path === '/login' || path === '/register' || path === '/payment' || path === '/payment/success') return true;
-        if (path === '/test' || path === '/test-review') return true;
-        if (document.body?.classList.contains('test-exam-page')
-            || document.body?.classList.contains('usmle-exam-page')
-            || document.body?.classList.contains('uworld-review-page')) {
-            return true;
-        }
-        return false;
-    }
-
     function setupMobileBottomNav() {
-        const existing = document.getElementById('mobileBottomNav');
-        if (shouldHideMobileBottomNav()) {
-            if (existing) existing.remove();
-            document.body.classList.remove('has-bottom-nav');
-            return;
-        }
-        if (!document.getElementById('navMenu')) return;
-
-        const path = window.location.pathname || '/';
-        const item = (href, label, paths, svg) => {
-            const active = paths.some((p) => (p === '/' ? path === '/' : path === p || path.startsWith(p + '/')));
-            return `<a href="${href}" class="${active ? 'is-active' : ''}" aria-current="${active ? 'page' : 'false'}">${svg}<span>${label}</span></a>`;
-        };
-        const icon = {
-            tests: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8a2 2 0 0 1 2 2v14l-6-3-6 3V6a2 2 0 0 1 2-2Z"/></svg>',
-            usmle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>',
-            cards: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="12" height="14" rx="2"/><path d="M9 5V4a1 1 0 0 1 1-1h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-1"/></svg>',
-            more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>'
-        };
-
-        const html = [
-            item('/tests', 'Тесты', ['/tests', '/subject-tests', '/test-settings', '/test-result'], icon.tests),
-            item('/usmle', 'USMLE', ['/usmle'], icon.usmle),
-            item('/flashcards', 'Карточки', ['/flashcards', '/usmle-flashcards'], icon.cards),
-            `<button type="button" id="mobileBottomMoreBtn" aria-label="Ещё">${icon.more}<span>Ещё</span></button>`
-        ].join('');
-
-        let bar = existing;
-        if (!bar) {
-            bar = document.createElement('nav');
-            bar.id = 'mobileBottomNav';
-            bar.className = 'mobile-bottom-nav';
-            bar.setAttribute('aria-label', 'Основная навигация');
-            document.body.appendChild(bar);
-        }
-        bar.innerHTML = html;
-        document.body.classList.add('has-bottom-nav');
-
-        const moreBtn = document.getElementById('mobileBottomMoreBtn');
-        const toggle = document.getElementById('mobileMenuToggle');
-        const menu = document.getElementById('navMenu');
-        if (moreBtn && toggle && menu && moreBtn.dataset.bound !== '1') {
-            moreBtn.dataset.bound = '1';
-            moreBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                toggle.click();
-                moreBtn.classList.toggle('is-active', menu.classList.contains('active'));
-            });
-        }
-        if (toggle && toggle.dataset.moreLabel !== '1') {
-            toggle.dataset.moreLabel = '1';
-            toggle.setAttribute('aria-label', 'Ещё');
-        }
+        document.getElementById('mobileBottomNav')?.remove();
+        document.body.classList.remove('has-bottom-nav');
     }
 
     function rememberLastStudy(payload) {
