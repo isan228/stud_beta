@@ -1,170 +1,120 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
-import '../../core/api/api_exception.dart';
-import '../../models/user.dart';
-import '../../providers/auth_provider.dart';
-import '../../services/misc_services.dart';
+import '../../config/app_config.dart';
 
-class RegisterScreen extends ConsumerStatefulWidget {
+/// Платная регистрация (Finik) — тот же поток, что на сайте, внутри приложения.
+class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
   @override
-  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
+  State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _referralController = TextEditingController();
-
-  List<University> _universities = [];
-  int? _universityId;
-  bool _consent = false;
-  bool _offer = false;
-  bool _loadingUniversities = true;
+class _RegisterScreenState extends State<RegisterScreen> {
+  var _showWeb = false;
+  late final WebViewController _controller;
+  var _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadUniversities();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageStarted: (_) {
+            if (mounted) setState(() => _loading = true);
+          },
+          onPageFinished: (_) {
+            if (mounted) setState(() => _loading = false);
+          },
+        ),
+      );
   }
 
-  Future<void> _loadUniversities() async {
-    try {
-      final list = await ref.read(universitiesServiceProvider).getUniversities();
-      if (!mounted) return;
-      setState(() {
-        _universities = list;
-        _loadingUniversities = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loadingUniversities = false);
-    }
+  Future<void> _openInApp() async {
+    setState(() {
+      _showWeb = true;
+      _loading = true;
+    });
+    await _controller.loadRequest(Uri.parse('${AppConfig.baseUrl}/register'));
   }
 
-  @override
-  void dispose() {
-    _usernameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _referralController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_universityId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Выберите университет')));
-      return;
-    }
-    if (!_consent || !_offer) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Необходимо согласие с условиями')));
-      return;
-    }
-
-    try {
-      await ref.read(authProvider.notifier).register(
-            username: _usernameController.text.trim(),
-            email: _emailController.text.trim(),
-            password: _passwordController.text,
-            universityId: _universityId!,
-            referralCode: _referralController.text.trim().isEmpty
-                ? null
-                : _referralController.text.trim(),
-          );
-      if (!mounted) return;
-      context.go('/');
-    } catch (e) {
-      if (!mounted) return;
-      final msg = e is ApiException ? e.message : 'Ошибка регистрации';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-    }
+  Future<void> _openExternal() async {
+    await launchUrl(
+      Uri.parse('${AppConfig.baseUrl}/register'),
+      mode: LaunchMode.externalApplication,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final loading = ref.watch(authProvider).isLoading;
+    final theme = Theme.of(context);
+
+    if (_showWeb) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Регистрация'),
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => _showWeb = false),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.open_in_browser),
+              onPressed: _openExternal,
+            ),
+          ],
+        ),
+        body: Stack(
+          children: [
+            WebViewWidget(controller: _controller),
+            if (_loading) const LinearProgressIndicator(),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Регистрация')),
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  controller: _usernameController,
-                  decoration: const InputDecoration(labelText: 'Никнейм'),
-                  validator: (v) {
-                    if (v == null || v.trim().length < 3) return 'От 3 до 50 символов';
-                    return null;
-                  },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Icon(Icons.lock_outline, size: 48, color: theme.colorScheme.primary),
+              const SizedBox(height: 16),
+              Text('Регистрация', style: theme.textTheme.headlineSmall),
+              const SizedBox(height: 12),
+              Text(
+                'Как на stud.kg: регистрация платная. Оплата через Finik, '
+                'после оплаты войдите тем же логином и паролем.',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.45,
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _emailController,
-                  decoration: const InputDecoration(labelText: 'Email'),
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (v) {
-                    if (v == null || !v.contains('@')) return 'Некорректный email';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _passwordController,
-                  decoration: const InputDecoration(labelText: 'Пароль'),
-                  obscureText: true,
-                  validator: (v) => (v == null || v.length < 6) ? 'Минимум 6 символов' : null,
-                ),
-                const SizedBox(height: 12),
-                if (_loadingUniversities)
-                  const LinearProgressIndicator()
-                else
-                  DropdownButtonFormField<int>(
-                    value: _universityId,
-                    decoration: const InputDecoration(labelText: 'Университет'),
-                    items: _universities
-                        .map((u) => DropdownMenuItem(value: u.id, child: Text(u.shortName ?? u.name)))
-                        .toList(),
-                    onChanged: (v) => setState(() => _universityId = v),
-                  ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _referralController,
-                  decoration: const InputDecoration(labelText: 'Реферальный код (необязательно)'),
-                ),
-                CheckboxListTile(
-                  value: _consent,
-                  onChanged: (v) => setState(() => _consent = v ?? false),
-                  title: const Text('Согласие на обработку данных', style: TextStyle(fontSize: 14)),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                ),
-                CheckboxListTile(
-                  value: _offer,
-                  onChanged: (v) => setState(() => _offer = v ?? false),
-                  title: const Text('Согласие с публичной офертой', style: TextStyle(fontSize: 14)),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  contentPadding: EdgeInsets.zero,
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: loading ? null : _submit,
-                  child: loading
-                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('Зарегистрироваться'),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 28),
+              FilledButton.icon(
+                onPressed: _openInApp,
+                icon: const Icon(Icons.payment),
+                label: const Text('Оплатить и зарегистрироваться'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _openExternal,
+                child: const Text('Открыть в браузере'),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => context.go('/login'),
+                child: const Text('Уже есть аккаунт — войти'),
+              ),
+            ],
           ),
         ),
       ),

@@ -164,6 +164,62 @@ class TestsService {
       throw _api.rethrowAsApi(e);
     }
   }
+
+  Future<Map<String, dynamic>> getBlockExamBlocks({
+    required int testId,
+    required String kind,
+  }) async {
+    final path = kind == 'nbme'
+        ? '/tests/usmle/nbme/blocks'
+        : '/tests/usmle/self-assessment/blocks';
+    try {
+      return await _api.get<Map<String, dynamic>>(
+        path,
+        queryParameters: {'testId': testId},
+        parser: (d) => Map<String, dynamic>.from(d as Map),
+      );
+    } on DioException catch (e) {
+      throw _api.rethrowAsApi(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> startBlockExam({
+    required int testId,
+    required int blockIndex,
+    required String kind,
+  }) async {
+    final path = kind == 'nbme'
+        ? '/tests/usmle/nbme/start'
+        : '/tests/usmle/self-assessment/start';
+    try {
+      return await _api.post<Map<String, dynamic>>(
+        path,
+        data: {
+          'testId': testId,
+          'blockIndex': blockIndex,
+          'randomizeAnswers': true,
+        },
+        parser: (d) => Map<String, dynamic>.from(d as Map),
+      );
+    } on DioException catch (e) {
+      throw _api.rethrowAsApi(e);
+    }
+  }
+
+  Future<List<dynamic>> getUsmleHistory() async {
+    try {
+      final data = await _api.get<dynamic>(
+        '/tests/usmle/history',
+        parser: (d) => d,
+      );
+      if (data is List) return data;
+      if (data is Map && data['results'] is List) return data['results'] as List;
+      if (data is Map && data['history'] is List) return data['history'] as List;
+      return const [];
+    } on DioException catch (e) {
+      throw _api.rethrowAsApi(e);
+    }
+  }
 }
 
 final testsServiceProvider = Provider<TestsService>(

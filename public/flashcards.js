@@ -253,7 +253,7 @@
                             <span class="fc-topic-badge" style="background:${color}">${esc(tagInitial(group.name))}</span>
                             <span>${esc(group.name)}</span>
                         </div>
-                        <button type="button" class="fc-see-all" data-topic-key="${esc(group.key)}">See All</button>
+                        <button type="button" class="fc-see-all" data-topic-key="${esc(group.key)}">Все</button>
                     </div>
                     <div class="fc-deck-row">${cardsHtml}</div>
                 </section>
@@ -263,23 +263,28 @@
 
     function renderStudyTable() {
         const root = document.getElementById('fcStudyTableBody');
-        if (!root) return;
-
+        const mobileList = document.getElementById('fcStudyDeckList');
         const q = studySearchQuery.trim().toLowerCase();
         const decks = groupCards(allCards).filter((d) => deckMatchesSearch(d, q));
 
         if (!decks.length) {
-            root.innerHTML = `
+            if (root) {
+                root.innerHTML = `
                 <tr>
                     <td colspan="6" class="flashcard-empty">Нет колод для изучения</td>
                 </tr>`;
+            }
+            if (mobileList) {
+                mobileList.innerHTML = `<p class="flashcard-empty">Нет колод для изучения</p>`;
+            }
             return;
         }
 
-        root.innerHTML = decks.map((deck) => {
-            const stats = deckStats(deck);
-            const color = colorForTopic(deck.key);
-            return `
+        if (root) {
+            root.innerHTML = decks.map((deck) => {
+                const stats = deckStats(deck);
+                const color = colorForTopic(deck.key);
+                return `
                 <tr class="fc-deck-row-item" data-topic-key="${esc(deck.key)}">
                     <td class="fc-col-deck">
                         <div class="fc-deck-name">
@@ -292,14 +297,39 @@
                     <td class="fc-col-stat fc-stat-review">${stats.review}</td>
                     <td class="fc-col-last">${esc(formatLastUsed(stats.lastUsed))}</td>
                     <td class="fc-col-actions">
-                        <button type="button" class="fc-deck-action fc-deck-play" data-topic-key="${esc(deck.key)}" title="Study" aria-label="Study">
+                        <button type="button" class="fc-deck-action fc-deck-play" data-topic-key="${esc(deck.key)}" title="Учить" aria-label="Учить">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                 <path d="M9 6l10 6-10 6V6z" fill="currentColor"/>
                             </svg>
                         </button>
                     </td>
                 </tr>`;
-        }).join('');
+            }).join('');
+        }
+
+        if (mobileList) {
+            mobileList.innerHTML = decks.map((deck) => {
+                const stats = deckStats(deck);
+                const color = colorForTopic(deck.key);
+                const due = stats.neu + stats.learning + stats.review;
+                return `
+                <button type="button" class="fc-mobile-deck" data-topic-key="${esc(deck.key)}">
+                    <div class="fc-mobile-deck-top">
+                        <span class="fc-topic-badge" style="background:${color}">${esc(tagInitial(deck.name))}</span>
+                        <div class="fc-mobile-deck-meta">
+                            <strong>${esc(deck.name)}</strong>
+                            <span>${esc(formatLastUsed(stats.lastUsed))}</span>
+                        </div>
+                    </div>
+                    <div class="fc-mobile-deck-stats">
+                        <span class="fc-stat-new" title="Новые">${stats.neu} нов.</span>
+                        <span class="fc-stat-learning" title="Изучение">${stats.learning} уч.</span>
+                        <span class="fc-stat-review" title="Повтор">${stats.review} повт.</span>
+                    </div>
+                    <span class="fc-mobile-deck-cta">${due ? 'Учить' : 'Открыть'}</span>
+                </button>`;
+            }).join('');
+        }
     }
 
     function deckProgressStats(cards) {
@@ -525,6 +555,12 @@
             if (row) {
                 openSession({ topicKey: row.getAttribute('data-topic-key') || '' });
             }
+        });
+
+        document.getElementById('fcStudyDeckList')?.addEventListener('click', (e) => {
+            const card = e.target.closest('.fc-mobile-deck');
+            if (!card) return;
+            openSession({ topicKey: card.getAttribute('data-topic-key') || '' });
         });
 
         document.getElementById('fcCloseSession')?.addEventListener('click', closeSession);

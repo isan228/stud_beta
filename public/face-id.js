@@ -16,6 +16,10 @@
     const SMILE_ON = 0.5;
 
     let enginesPromise = null;
+    /** Прогретый поток камеры: открываем на pointerdown до клика, чтобы «Запуск камеры» был мгновенным. */
+    let warmStream = null;
+    let warmStreamPromise = null;
+    let warmStopTimer = 0;
 
     /* В Safari (и во всех браузерах на iOS — там тоже WebKit) GPU-делегат MediaPipe
        падает на первом кадре с «GLctx.activeTexture», поэтому там сразу CPU. */
@@ -26,46 +30,104 @@
         return iOS || desktopSafari;
     }
 
+    /**
+     * TF.js WebGL + MediaPipe GPU = два WebGL-контекста. На телефонах/слабых GPU
+     * один из них теряет контекст (CONTEXT_LOST) → «Failed to compile fragment shader».
+     * Дескрипторы нужны редко (2–3 кадра), поэтому face-api всегда на CPU;
+     * MediaPipe (живая сетка/улыбка) может остаться на GPU.
+     */
+    async function initFaceApiCpu(faceapi) {
+        const tf = faceapi.tf;
+        const tryBackend = async (name) => {
+            try {
+                const ok = await tf.setBackend(name);
+                if (!ok) return false;
+                await tf.ready();
+                return tf.getBackend() === name;
+            } catch (_) {
+                return false;
+            }
+        };
+        if (!(await tryBackend('cpu'))) {
+            if (!(await tryBackend('wasm'))) {
+                await tryBackend('webgl');
+            }
+        }
+        await tf.ready();
+    }
+
     function loadEngines() {
         if (!enginesPromise) {
             enginesPromise = (async () => {
                 const [faceapi, vision] = await Promise.all([import(FACEAPI_ESM), import(MEDIAPIPE_ESM)]);
-                const tf = faceapi.tf;
-                try {
-                    await tf.setBackend('webgl');
-                } catch (_) {
-                    await tf.setBackend('cpu');
-                }
-                await tf.ready();
 
-                const fileset = await vision.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM);
+                const filesetPromise = vision.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM);
                 const webkit = isWebKitBrowser();
                 /* Safari до 17 не умеет WebGL в OffscreenCanvas, который MediaPipe берёт по умолчанию. */
-                const createLandmarker = (delegate) => vision.FaceLandmarker.createFromOptions(fileset, {
+                const createLandmarker = async (delegate, fileset) => vision.FaceLandmarker.createFromOptions(fileset, {
                     baseOptions: { modelAssetPath: MEDIAPIPE_MODEL, delegate },
                     runningMode: 'VIDEO',
                     numFaces: 1,
                     outputFaceBlendshapes: true,
                     ...(webkit ? { canvas: document.createElement('canvas') } : {})
                 });
-                const firstDelegate = webkit ? 'CPU' : 'GPU';
-                const [landmarker] = await Promise.all([
-                    createLandmarker(firstDelegate).catch(() => createLandmarker('CPU')),
-                    faceapi.nets.ssdMobilenetv1.loadFromUri(FACEAPI_MODELS),
-                    faceapi.nets.faceLandmark68Net.loadFromUri(FACEAPI_MODELS),
-                    faceapi.nets.faceRecognitionNet.loadFromUri(FACEAPI_MODELS)
-                ]);
-                const engines = { faceapi, vision, landmarker, delegate: firstDelegate };
-                /** GPU упал уже во время работы — пересоздаём на CPU (один раз). */
+
+                /* MediaPipe нужен сразу для сетки/улыбки; face-api (3 модели) грузим параллельно и не блокируем старт трекинга. */
+                let mpDelegate = webkit ? 'CPU' : 'GPU';
+                const mediaPipePromise = (async () => {
+                    const fileset = await filesetPromise;
+                    try {
+                        return await createLandmarker(mpDelegate, fileset);
+                    } catch (_) {
+                        mpDelegate = 'CPU';
+                        return createLandmarker('CPU', fileset);
+                    }
+                })();
+
+                const faceApiPromise = (async () => {
+                    await initFaceApiCpu(faceapi);
+                    await Promise.all([
+                        faceapi.nets.ssdMobilenetv1.loadFromUri(FACEAPI_MODELS),
+                        faceapi.nets.faceLandmark68Net.loadFromUri(FACEAPI_MODELS),
+                        faceapi.nets.faceRecognitionNet.loadFromUri(FACEAPI_MODELS)
+                    ]);
+                })();
+
+                const landmarker = await mediaPipePromise;
+                const engines = {
+                    faceapi,
+                    vision,
+                    landmarker,
+                    delegate: mpDelegate,
+                    tfBackend: null,
+                    faceApiReady: faceApiPromise
+                };
+                faceApiPromise.then(() => {
+                    engines.tfBackend = faceapi.tf.getBackend();
+                }).catch(() => {});
+
+                /** MediaPipe GPU упал во время работы — пересоздаём на CPU (один раз). */
                 engines.fallbackToCpu = async () => {
                     if (engines.delegate === 'CPU') return false;
+                    const fileset = await filesetPromise;
                     try { engines.landmarker.close(); } catch (_) { /* ignore */ }
-                    engines.landmarker = await createLandmarker('CPU');
+                    engines.landmarker = await createLandmarker('CPU', fileset);
                     engines.delegate = 'CPU';
                     return true;
                 };
+                /** Если TF всё же оказался на webgl и контекст умер — уходим на CPU и повторяем. */
+                engines.ensureTfCpu = async () => {
+                    const tf = faceapi.tf;
+                    if (tf.getBackend() === 'cpu') return false;
+                    await initFaceApiCpu(faceapi);
+                    engines.tfBackend = tf.getBackend();
+                    return true;
+                };
+                engines.awaitFaceApi = async () => {
+                    await engines.faceApiReady;
+                };
                 return engines;
-            })().catch((err) => {
+            })().catch(() => {
                 enginesPromise = null;
                 throw new Error('Не удалось загрузить модуль распознавания. Проверьте интернет и обновите страницу.');
             });
@@ -75,43 +137,93 @@
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-    /* resizeMode 'none' — без обрезки кадра браузером (иначе картинка выглядит приближенной);
-       пропорции просим под экран, чтобы на вертикальном телефоне не терять бока кадра. */
-    async function openCamera() {
-        const portrait = window.innerHeight > window.innerWidth;
-        const base = { facingMode: 'user' };
-        const attempts = [
-            {
-                ...base,
-                resizeMode: { ideal: 'none' },
-                width: { ideal: portrait ? 720 : 1280 },
-                height: { ideal: portrait ? 1280 : 720 },
-                aspectRatio: { ideal: window.innerWidth / window.innerHeight }
-            },
-            base
-        ];
-        let lastErr;
-        for (const video of attempts) {
-            try {
-                return await navigator.mediaDevices.getUserMedia({ video, audio: false });
-            } catch (err) {
-                lastErr = err;
-                if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) break;
-            }
-        }
-        throw lastErr;
+    function isStreamLive(stream) {
+        return !!(stream && stream.getVideoTracks().some((t) => t.readyState === 'live'));
     }
 
-    /** Некоторые телефоны открывают фронталку с цифровым зумом — сбрасываем на минимальный. */
-    async function resetCameraZoom(stream) {
-        const track = stream.getVideoTracks()[0];
-        if (!track || typeof track.getCapabilities !== 'function') return;
+    function stopWarmStream() {
+        if (warmStopTimer) {
+            clearTimeout(warmStopTimer);
+            warmStopTimer = 0;
+        }
+        if (warmStream) {
+            warmStream.getTracks().forEach((t) => t.stop());
+            warmStream = null;
+        }
+        warmStreamPromise = null;
+    }
+
+    function scheduleWarmStop() {
+        if (warmStopTimer) clearTimeout(warmStopTimer);
+        /* Не держим индикатор камеры вечно, если пользователь так и не вошёл. */
+        warmStopTimer = setTimeout(() => stopWarmStream(), 45000);
+    }
+
+    /* Минимальные constraints без ideal width/height — иначе телефон долго подбирает режим.
+       facingMode: ideal (не exact), чтобы не ждать перебора камер. */
+    async function openCameraFresh() {
+        let lastErr;
         try {
-            const caps = track.getCapabilities();
-            if (caps.zoom && typeof caps.zoom.min === 'number') {
-                await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] });
-            }
-        } catch (_) { /* не поддерживается — оставляем как есть */ }
+            return await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: 'user' } },
+                audio: false
+            });
+        } catch (err) {
+            lastErr = err;
+            if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) throw err;
+        }
+        try {
+            return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } catch (err) {
+            throw lastErr || err;
+        }
+    }
+
+    /** Греем камеру заранее (жест пользователя: hover/pointerdown). */
+    function warmCamera() {
+        if (!navigator.mediaDevices?.getUserMedia) return Promise.resolve(null);
+        if (isStreamLive(warmStream)) {
+            scheduleWarmStop();
+            return Promise.resolve(warmStream);
+        }
+        if (warmStreamPromise) return warmStreamPromise;
+        warmStreamPromise = openCameraFresh()
+            .then((stream) => {
+                warmStream = stream;
+                scheduleWarmStop();
+                return stream;
+            })
+            .catch((err) => {
+                warmStreamPromise = null;
+                throw err;
+            });
+        return warmStreamPromise;
+    }
+
+    async function openCamera() {
+        if (warmStopTimer) {
+            clearTimeout(warmStopTimer);
+            warmStopTimer = 0;
+        }
+        if (isStreamLive(warmStream)) {
+            const stream = warmStream;
+            warmStream = null;
+            warmStreamPromise = null;
+            return stream;
+        }
+        if (warmStreamPromise) {
+            try {
+                const stream = await warmStreamPromise;
+                warmStreamPromise = null;
+                if (isStreamLive(stream) && stream === warmStream) {
+                    warmStream = null;
+                    return stream;
+                }
+                if (isStreamLive(stream)) return stream;
+            } catch (_) { /* откроем заново ниже */ }
+            warmStreamPromise = null;
+        }
+        return openCameraFresh();
     }
 
     function buildModal(title) {
@@ -177,6 +289,11 @@
      * вызывает submit(descriptors) → { welcome } прямо в открытом окне.
      */
     function runFaceSession({ title, samples, submit }) {
+        /* Камеру запрашиваем ДО отрисовки модалки — экономим 100–300мс на UI. */
+        const earlyCamera = openCamera();
+        earlyCamera.catch(() => {});
+        loadEngines().catch(() => {});
+
         return new Promise((resolve, reject) => {
             const ui = buildModal(title);
             const ctx = ui.overlay.getContext('2d');
@@ -297,31 +414,67 @@
                 }
             }
 
-            /* Кадры снимаются, пока человек просто смотрит в камеру; заодно фиксируем нейтральное лицо. */
-            async function captureDescriptors(faceapi) {
-                const opts = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 });
+            function isTfGlError(err) {
+                const msg = String(err && err.message || err || '');
+                return /fragment shader|CONTEXT_LOST|WebGL|backend.*webgl|Failed to compile/i.test(msg);
+            }
+
+            /* На CPU полный HD-кадр тормозит 1–3с; для дескриптора хватает ~400px по длинной стороне. */
+            const detectCanvas = document.createElement('canvas');
+            const detectCtx = detectCanvas.getContext('2d', { willReadFrequently: true });
+            function frameForDetect(video) {
+                const w = video.videoWidth || 640;
+                const h = video.videoHeight || 480;
+                const maxSide = 416;
+                const scale = Math.min(1, maxSide / Math.max(w, h));
+                const cw = Math.max(1, Math.round(w * scale));
+                const ch = Math.max(1, Math.round(h * scale));
+                if (detectCanvas.width !== cw || detectCanvas.height !== ch) {
+                    detectCanvas.width = cw;
+                    detectCanvas.height = ch;
+                }
+                detectCtx.drawImage(video, 0, 0, cw, ch);
+                return detectCanvas;
+            }
+
+            /* Считывание — ДО улыбки: после улыбки остаётся только быстрый запрос на сервер. */
+            async function captureDescriptors(engines) {
+                const { faceapi } = engines;
+                const opts = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.45 });
                 const descriptors = [];
                 let sawNeutral = false;
                 let attempts = 0;
-                setStatus('Смотрите в камеру…');
+                let tfRecovered = false;
+                setStatus('Считывание лица…');
                 while (descriptors.length < samples && attempts < CAPTURE_MAX_ATTEMPTS) {
                     if (finished) return null;
                     if (track.error) throw track.error;
                     attempts++;
                     if (!track.faceVisible) {
                         setStatus('Лицо не видно — посмотрите в камеру');
-                        await sleep(60);
+                        await sleep(40);
                         continue;
                     }
                     if (track.smile < SMILE_NEUTRAL) sawNeutral = true;
-                    const det = await faceapi
-                        .detectSingleFace(ui.video, opts)
-                        .withFaceLandmarks()
-                        .withFaceDescriptor();
+                    let det = null;
+                    try {
+                        det = await faceapi
+                            .detectSingleFace(frameForDetect(ui.video), opts)
+                            .withFaceLandmarks()
+                            .withFaceDescriptor();
+                    } catch (err) {
+                        if (!tfRecovered && isTfGlError(err) && engines.ensureTfCpu) {
+                            tfRecovered = true;
+                            setStatus('Переключение распознавания…');
+                            await engines.ensureTfCpu();
+                            continue;
+                        }
+                        throw new Error('Не удалось обработать кадр. Обновите страницу и попробуйте снова.');
+                    }
                     if (det?.descriptor) {
                         descriptors.push(Array.from(det.descriptor));
                         ui.bar.style.width = `${(descriptors.length / samples) * 100}%`;
-                        setStatus('Смотрите в камеру…');
+                        setStatus(`Считывание лица… ${descriptors.length}/${samples}`);
                     }
                 }
                 if (descriptors.length < samples) {
@@ -335,44 +488,59 @@
                     if (!navigator.mediaDevices?.getUserMedia) {
                         throw new Error('Браузер не поддерживает камеру. Откройте сайт в Chrome или Safari по HTTPS.');
                     }
-                    /* Камера и модели грузятся параллельно: видео появляется сразу, не дожидаясь моделей. */
                     const enginesPromise = loadEngines();
                     enginesPromise.catch(() => {});
 
-                    setStatus('Запуск камеры…');
+                    setStatus('Смотрите в камеру…');
                     try {
-                        stream = await openCamera();
+                        stream = await earlyCamera;
                     } catch (_) {
                         throw new Error('Нет доступа к камере. Разрешите доступ к камере в настройках браузера.');
                     }
                     if (finished) { stream.getTracks().forEach((t) => t.stop()); return; }
-                    await resetCameraZoom(stream);
-                    ui.video.srcObject = stream;
-                    ui.video.play().catch(() => {});
-                    await new Promise((r) => {
-                        if (ui.video.readyState >= 2) r();
-                        else ui.video.onloadeddata = () => r();
-                    });
-                    ui.overlay.width = ui.video.videoWidth;
-                    ui.overlay.height = ui.video.videoHeight;
 
-                    setStatus('Загрузка распознавания лица…');
-                    const engines = await enginesPromise;
+                    ui.video.srcObject = stream;
+                    ui.video.muted = true;
+                    ui.video.playsInline = true;
+                    ui.video.setAttribute('playsinline', '');
+                    ui.video.play().catch(() => {});
+                    ui.overlay.width = ui.video.videoWidth || 640;
+                    ui.overlay.height = ui.video.videoHeight || 480;
+
+                    /* Модели грузятся параллельно с первым кадром — не блокируем картинку. */
+                    const videoReady = Promise.race([
+                        new Promise((r) => {
+                            if (ui.video.readyState >= 2) r();
+                            else {
+                                ui.video.onloadeddata = () => r();
+                                ui.video.onplaying = () => r();
+                            }
+                        }),
+                        sleep(250)
+                    ]);
+                    const [engines] = await Promise.all([enginesPromise, videoReady]);
                     if (finished) return;
+                    if (ui.video.videoWidth) {
+                        ui.overlay.width = ui.video.videoWidth;
+                        ui.overlay.height = ui.video.videoHeight;
+                    }
                     startTracking(engines);
 
-                    const captured = await captureDescriptors(engines.faceapi);
+                    setStatus('Смотрите в камеру…');
+                    if (engines.awaitFaceApi) await engines.awaitFaceApi();
+                    if (finished) return;
+
+                    const captured = await captureDescriptors(engines);
                     if (!captured) return;
                     await waitForSmile(captured.sawNeutral);
                     if (finished) return;
-                    const { descriptors } = captured;
 
-                    setStatus('Проверка…');
-                    const result = await submit(descriptors);
+                    setStatus('Вход…');
+                    const result = await submit(captured.descriptors);
                     if (finished) return;
                     setStatus('Готово', 'ok');
                     showWelcome(result.welcome || 'Готово', true);
-                    await sleep(700);
+                    await sleep(350);
                     cleanup();
                     resolve(result);
                 } catch (err) {
@@ -508,6 +676,11 @@
     window.StudFaceId = {
         isSupported: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
         preload: () => loadEngines().catch(() => {}),
+        /** Модели + камера заранее (вызывать на hover/pointerdown кнопки Face ID). */
+        warm() {
+            loadEngines().catch(() => {});
+            return warmCamera().catch(() => null);
+        },
         enrollForRegistration,
         enrollForAccount,
         verifyLogin,

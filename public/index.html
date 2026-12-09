@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 
 <head>
@@ -17,10 +17,16 @@
     <meta name="twitter:image" content="https://stud.kg/img/logo.png">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="#1E40AF">
     <meta name="mobile-web-app-capable" content="yes">
     <title>stud.kg - Подготовка к экзаменам</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" href="/img/logo-128.webp" as="image" type="image/webp">
+    <link rel="preload" href="styles.css?v=20261209a" as="style">
+    <link rel="stylesheet" href="styles.css?v=20261209a">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap"></noscript>
 
     <script type="application/ld+json">
     {
@@ -49,7 +55,7 @@
         <div class="container">
             <div class="nav-brand">
                 <a href="/" class="nav-brand-link">
-                    <img src="/img/logo.png" alt="" class="nav-logo" width="40" height="40">
+                    <img src="/img/logo-96.webp" alt="" class="nav-logo" width="40" height="40" decoding="async">
                     <h1>stud.kg</h1>
                 </a>
             </div>
@@ -59,19 +65,18 @@
                 <span></span>
             </button>
             <div class="nav-menu" id="navMenu">
-                <a href="/" class="nav-link">Главная</a>
                 <a href="/tests" class="nav-link">Тесты</a>
-                <a href="/schedule" class="nav-link">Расписание</a>
                 <a href="/usmle" class="nav-link">USMLE</a>
-                <a href="/rating" class="nav-link">Рейтинг</a>
                 <a href="/flashcards" class="nav-link">Карточки</a>
-                <a href="/favorites" class="nav-link" id="favoritesLink" style="display: none;">Избранное</a>
+                <a href="/schedule" class="nav-link">Расписание</a>
+                <a href="/favorites" class="nav-link" id="favoritesLink" style="display: none;">Сохранено</a>
+                <a href="/rating" class="nav-link">Рейтинг</a>
                 <a href="/subscriptions" class="nav-link" id="subscriptionsLink" style="display: none;">Подписки</a>
                 <a href="/profile" class="nav-link" id="profileLink" style="display: none;">Профиль</a>
                 <a href="/mobile" class="nav-link">Приложение</a>
                 <div class="nav-actions">
                     <button class="theme-toggle" id="themeToggle" aria-label="Переключить тему">
-                        <span class="theme-icon">🌙</span>
+                        <span class="theme-icon"></span>
                     </button>
                     <a href="/login" class="btn btn-primary" id="loginBtn">Войти</a>
                     <a href="/register" class="btn btn-secondary" id="registerBtn">Регистрация</a>
@@ -85,20 +90,42 @@
         <div class="hero">
             <div class="hero-content">
                 <div class="hero-brand fade-in">
-                    <img src="/img/logo.png" alt="" class="hero-logo" width="88" height="88">
-                    <h1 class="hero-title">stud.kg</h1>
+                    <picture>
+                        <source srcset="/img/logo-128.webp" type="image/webp">
+                        <img src="/img/logo-128.png" alt="" class="hero-logo" width="72" height="72" decoding="async" fetchpriority="high">
+                    </picture>
+                    <h1 class="hero-title" aria-label="stud.kg">
+                        <span class="hero-title-stud">stud</span><span class="hero-title-tld">.kg</span>
+                    </h1>
                 </div>
-                <p class="hero-subtitle fade-in-delay">Профессиональная платформа для подготовки к экзаменам</p>
+                <p class="hero-subtitle fade-in-delay">Тесты вуза и USMLE</p>
                 <p class="hero-description fade-in-delay-2">
-                    Систематизируйте свою подготовку с помощью интерактивных тестов,
-                    отслеживайте прогресс и достигайте лучших результатов
+                    Выберите раздел ниже — дальше всё по шагам.
                 </p>
                 <div class="hero-actions fade-in-delay-2">
-                    <a href="/tests" class="btn btn-large btn-primary" id="goToTestsBtn">Перейти к тестам</a>
-                    <a href="/subscriptions" class="btn btn-large btn-secondary" id="heroSubscriptionsBtn">Подписки</a>
+                    <a href="/tests" class="btn btn-large btn-primary" id="goToTestsBtn">Тесты курса</a>
+                    <a href="/usmle" class="btn btn-large btn-secondary" id="heroUsmleBtn">USMLE</a>
                 </div>
             </div>
         </div>
+
+        <section id="homeStudentHub" class="home-hub" hidden>
+            <h2 class="home-hub-title">Куда дальше</h2>
+            <div class="home-hub-grid">
+                <a href="/tests" class="home-hub-card is-primary" id="homeHubContinue">
+                    <strong>Продолжить</strong>
+                    <span>Вернуться к последнему занятию</span>
+                </a>
+                <a href="/tests" class="home-hub-card">
+                    <strong>Тесты курса</strong>
+                    <span>Предметы вашего факультета</span>
+                </a>
+                <a href="/usmle" class="home-hub-card">
+                    <strong>USMLE</strong>
+                    <span>Step 1, 2 и 3</span>
+                </a>
+            </div>
+        </section>
 
         <div class="container">
             <section id="latestTests" class="tests-section" style="margin-top: 4rem; display: none;">
@@ -112,40 +139,22 @@
 
         <div class="features-section">
             <div class="container">
-                <h2 class="section-title">Возможности платформы</h2>
+                <h2 class="section-title">Что внутри</h2>
                 <div class="features-grid">
-                    <div class="feature-card card-animate">
+                    <div class="feature-card">
                         <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M5 4h4v16H5V4Zm5 0h4v16h-4V4Zm5 0h4v16h-4V4Z"/></svg></div>
-                        <h3>Обширная база тестов</h3>
-                        <p>Доступ к тестам по различным предметам: терапия, педиатрия, хирургия, ГИА, ГАК и другим
-                            дисциплинам</p>
+                        <h3>База тестов</h3>
+                        <p>Предметы курса, ГИА/ГАК и банки USMLE — в одном каталоге.</p>
                     </div>
-                    <div class="feature-card card-animate">
-                        <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M4.9 6.4l1.6 1.6M17.5 16l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.9 17.6l1.6-1.6M17.5 8l1.6-1.6"/></svg></div>
-                        <h3>Гибкие настройки</h3>
-                        <p>Настраивайте тесты под себя: выбирайте количество вопросов, включайте таймер, перемешивайте
-                            ответы</p>
+                    <div class="feature-card">
+                        <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h6"/></svg></div>
+                        <h3>Разбор ошибок</h3>
+                        <p>Объяснения, сохранение сложных вопросов и повтор слабых тем.</p>
                     </div>
-                    <div class="feature-card card-animate">
-                        <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="m12 3 2.4 4.9L20 9l-4 3.9.9 5.6L12 16.3 7.1 18.5 8 12.9 4 9l5.6-1.1L12 3Z"/></svg></div>
-                        <h3>Система избранного</h3>
-                        <p>Сохраняйте сложные вопросы для повторения и создавайте персональные тесты из избранного</p>
-                    </div>
-                    <div class="feature-card card-animate">
+                    <div class="feature-card">
                         <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 19V10M12 19V5M19 19v-7"/></svg></div>
-                        <h3>Детальная статистика</h3>
-                        <p>Отслеживайте свой прогресс, точность ответов и поддерживайте ежедневные стрики занятий</p>
-                    </div>
-                    <div class="feature-card card-animate">
-                        <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.25"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.25" fill="currentColor"/></svg></div>
-                        <h3>Адаптивное обучение</h3>
-                        <p>Фокусируйтесь на слабых местах, анализируйте ошибки и улучшайте результаты с каждым тестом
-                        </p>
-                    </div>
-                    <div class="feature-card card-animate">
-                        <div class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2.5M12 18.5V21M4.2 12H6.7M17.3 12h2.5M6.2 6.2l1.8 1.8M16 16l1.8 1.8M6.2 17.8l1.8-1.8M16 8l1.8-1.8"/></svg></div>
-                        <h3>Удобный интерфейс</h3>
-                        <p>Современный дизайн с поддержкой темной и светлой темы для комфортной работы в любое время</p>
+                        <h3>Прогресс</h3>
+                        <p>Статистика, стрики и карточки с интервальным повторением.</p>
                     </div>
                 </div>
             </div>
@@ -239,22 +248,24 @@
         </div>
     </div>
 
-    <script src="app.js"></script>
+    <script defer src="app.js?v=20261126p"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             initTheme();
             await loadUser();
             setupEventListeners();
 
-            // Загружаем тесты для главной страницы
-            if (typeof loadHomepageTests === 'function') {
-                loadHomepageTests();
-            }
-            if (typeof loadHomepageStats === 'function') {
-                loadHomepageStats();
+            // Вторичные данные главной — после первого paint / idle
+            const bootSecondary = () => {
+                if (typeof loadHomepageTests === 'function') loadHomepageTests();
+                if (typeof loadHomepageStats === 'function') loadHomepageStats();
+            };
+            if ('requestIdleCallback' in window) {
+                requestIdleCallback(bootSecondary, { timeout: 1800 });
+            } else {
+                setTimeout(bootSecondary, 200);
             }
 
-            // «Перейти к тестам» — каталог доступен всем; подписка нужна для платных тестов
             const goToTestsBtn = document.getElementById('goToTestsBtn');
             if (goToTestsBtn) {
                 goToTestsBtn.addEventListener('click', (e) => {

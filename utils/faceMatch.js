@@ -3,13 +3,18 @@ const MIN_ENROLL_SAMPLES = 3;
 const MAX_ENROLL_SAMPLES = 10;
 
 /** Строже, чем 0.6 по умолчанию в face-api: ищем среди всех пользователей, а не сверяем с одним. */
-const LOGIN_MATCH_THRESHOLD = 0.45;
+const LOGIN_MATCH_THRESHOLD = 0.48;
 /** Если второй кандидат почти так же близко — не угадываем, а отказываем. */
-const LOGIN_AMBIGUITY_MARGIN = 0.06;
+const LOGIN_AMBIGUITY_MARGIN = 0.03;
+/**
+ * Очень уверенный match: даже при близком втором кандидате это почти наверняка тот же человек
+ * (в логах no_match часто был bestDistance 0.33–0.40 из‑за ambiguity, а не из‑за «не похож»).
+ */
+const LOGIN_STRONG_MATCH = 0.38;
 /** Лицо считается уже зарегистрированным, если оно ближе этого к чьему-то профилю. */
 const DUPLICATE_THRESHOLD = 0.45;
 /** Подтверждение лица конкретного аккаунта (1:1) — порог face-api чуть мягче поиска по всем. */
-const VERIFY_THRESHOLD = 0.5;
+const VERIFY_THRESHOLD = 0.55;
 
 function normalizeDescriptor(raw) {
   if (!Array.isArray(raw) || raw.length !== DESCRIPTOR_LENGTH) return null;
@@ -79,7 +84,14 @@ function rankProfiles(probes, profiles) {
 
 function isConfidentLoginMatch({ best, bestDistance, secondDistance }) {
   if (!best || bestDistance >= LOGIN_MATCH_THRESHOLD) return false;
+  if (bestDistance < LOGIN_STRONG_MATCH) return true;
   return secondDistance - bestDistance >= LOGIN_AMBIGUITY_MARGIN;
+}
+
+function loginRejectReason(ranking) {
+  if (!ranking?.best || !Number.isFinite(ranking.bestDistance)) return 'empty';
+  if (ranking.bestDistance >= LOGIN_MATCH_THRESHOLD) return 'threshold';
+  return 'ambiguity';
 }
 
 function isDuplicateFace(descriptors, profiles) {
@@ -97,6 +109,7 @@ module.exports = {
   normalizeProbeDescriptors,
   rankProfiles,
   isConfidentLoginMatch,
+  loginRejectReason,
   isDuplicateFace,
   matchesProfile
 };

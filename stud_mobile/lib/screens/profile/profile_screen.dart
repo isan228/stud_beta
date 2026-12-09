@@ -3,10 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
 import '../../core/utils/helpers.dart';
 import '../../core/widgets/state_views.dart';
 import '../../models/stats.dart';
+import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/auth_service.dart';
+import '../../services/misc_services.dart';
 import '../../services/stats_service.dart';
 import 'my_schedule_card.dart';
 import 'profile_direction_card.dart';
@@ -43,6 +48,118 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _changeUniversity() async {
+    try {
+      final list = await ref.read(universitiesServiceProvider).getUniversities();
+      if (!mounted) return;
+      final selected = await showModalBottomSheet<University>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: ListView(
+            children: [
+              const ListTile(title: Text('Выберите университет')),
+              ...list.map(
+                (u) => ListTile(
+                  title: Text(u.shortName ?? u.name),
+                  subtitle: Text(u.name),
+                  onTap: () => Navigator.pop(ctx, u),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (selected == null) return;
+      final user = await ref.read(authServiceProvider).changeUniversity(selected.id);
+      await ref.read(authProvider.notifier).refreshUser();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Университет: ${user.university?.name ?? selected.name}')),
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _showReferrals() async {
+    try {
+      final data = await ref.read(authServiceProvider).fetchReferrals();
+      final refs = (data['referrals'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: refs.isEmpty
+                ? const Text('Пока никого не пригласили')
+                : ListView(
+                    children: [
+                      Text('Приглашённые (${data['count'] ?? refs.length})',
+                          style: Theme.of(ctx).textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      ...refs.map(
+                        (r) => ListTile(
+                          title: Text(r['username']?.toString() ?? 'user'),
+                          subtitle: Text(r['email']?.toString() ?? ''),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _telegramLink() async {
+    try {
+      final status = await ref.read(authServiceProvider).telegramStatus();
+      if (!mounted) return;
+      if (status['linked'] == true) {
+        final unlink = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Telegram'),
+            content: Text('Привязан: @${status['tgUsername'] ?? 'аккаунт'}'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Закрыть')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Отвязать')),
+            ],
+          ),
+        );
+        if (unlink == true) {
+          await ref.read(authServiceProvider).telegramUnlink();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Telegram отвязан')),
+          );
+        }
+        return;
+      }
+      final url = await ref.read(authServiceProvider).telegramLinkUrl();
+      if (url == null || url.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Telegram-бот недоступен')),
+        );
+        return;
+      }
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -135,8 +252,28 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 onPressed: () => context.push('/favorites'),
               ),
               ActionChip(
+                label: const Text('Карточки'),
+                onPressed: () => context.push('/flashcards'),
+              ),
+              ActionChip(
+                label: const Text('Сменить вуз'),
+                onPressed: () => _changeUniversity(),
+              ),
+              ActionChip(
+                label: const Text('Рефералы'),
+                onPressed: () => _showReferrals(),
+              ),
+              ActionChip(
+                label: const Text('Telegram'),
+                onPressed: () => _telegramLink(),
+              ),
+              ActionChip(
                 label: const Text('Сменить пароль'),
                 onPressed: () => context.push('/change-password'),
+              ),
+              ActionChip(
+                label: const Text('Написать нам'),
+                onPressed: () => context.push('/contact'),
               ),
             ],
           ),

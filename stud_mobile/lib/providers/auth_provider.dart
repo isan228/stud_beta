@@ -63,6 +63,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> login(String identifier, String password) async {
     state = state.copyWith(isLoading: true);
     try {
+      // login() уже сохраняет token и делает /auth/me
       final user = await _authService.login(identifier, password);
       final token = await _authService.loadToken();
       authTokenHolder.token = token;
@@ -73,24 +74,30 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> register({
-    required String username,
-    required String email,
-    required String password,
-    required int universityId,
-    String? referralCode,
+  Future<void> completeWithToken(String token) async {
+    state = state.copyWith(isLoading: true);
+    try {
+      await _authService.applySessionToken(token);
+      final user = await _authService.fetchMe();
+      state = state.copyWith(user: user, token: token, isLoading: false);
+    } catch (e) {
+      state = state.copyWith(isLoading: false);
+      rethrow;
+    }
+  }
+
+  Future<void> loginWithTelegram({
+    required String identifier,
+    required String code,
+    required String loginToken,
   }) async {
     state = state.copyWith(isLoading: true);
     try {
-      final user = await _authService.register(
-        username: username,
-        email: email,
-        password: password,
-        universityId: universityId,
-        referralCode: referralCode,
+      final user = await _authService.verifyTelegramCode(
+        loginToken: loginToken,
+        code: code,
       );
       final token = await _authService.loadToken();
-      authTokenHolder.token = token;
       state = state.copyWith(user: user, token: token, isLoading: false);
     } catch (e) {
       state = state.copyWith(isLoading: false);
@@ -103,7 +110,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final user = await _authService.fetchMe();
       state = state.copyWith(user: user);
-    } catch (_) {}
+    } catch (_) {
+      // оставляем текущего user; не разлогиниваем из‑за сетевого сбоя
+    }
   }
 
   Future<UserModel> updateDirection({

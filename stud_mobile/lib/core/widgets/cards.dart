@@ -10,6 +10,8 @@ class TestCard extends StatelessWidget {
     this.subtitle,
     this.questionCount,
     this.isFree = false,
+    this.isFavorite = false,
+    this.onFavorite,
     this.onTap,
   });
 
@@ -17,6 +19,8 @@ class TestCard extends StatelessWidget {
   final String? subtitle;
   final int? questionCount;
   final bool isFree;
+  final bool isFavorite;
+  final VoidCallback? onFavorite;
   final VoidCallback? onTap;
 
   @override
@@ -68,6 +72,14 @@ class TestCard extends StatelessWidget {
                   ),
                   child: const Text('Free', style: TextStyle(color: Colors.green, fontSize: 12)),
                 ),
+              if (onFavorite != null)
+                IconButton(
+                  icon: Icon(
+                    isFavorite ? Icons.star : Icons.star_border,
+                    color: isFavorite ? Colors.amber : null,
+                  ),
+                  onPressed: onFavorite,
+                ),
               const Icon(Icons.chevron_right),
             ],
           ),
@@ -81,10 +93,14 @@ class SubjectTile extends StatelessWidget {
   const SubjectTile({
     super.key,
     required this.name,
+    this.isFavorite = false,
+    this.onFavorite,
     this.onTap,
   });
 
   final String name;
+  final bool isFavorite;
+  final VoidCallback? onFavorite;
   final VoidCallback? onTap;
 
   @override
@@ -96,7 +112,20 @@ class SubjectTile extends StatelessWidget {
           child: Icon(Icons.menu_book_outlined, color: Theme.of(context).colorScheme.primary),
         ),
         title: Text(name),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (onFavorite != null)
+              IconButton(
+                icon: Icon(
+                  isFavorite ? Icons.star : Icons.star_border,
+                  color: isFavorite ? Colors.amber : null,
+                ),
+                onPressed: onFavorite,
+              ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
         onTap: onTap,
       ),
     );

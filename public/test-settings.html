@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 
 <head>
@@ -18,14 +18,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Настройки теста - stud.kg</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261209a">
 </head>
 
 <body>
     <nav class="navbar">
         <div class="container">
             <div class="nav-brand">
-                <a href="/" class="nav-brand-link"><img src="/img/logo.png" alt="" class="nav-logo" width="40" height="40"><h1>stud.kg</h1></a>
+                <a href="/" class="nav-brand-link"><img src="/img/logo-96.webp" alt="" class="nav-logo" decoding="async" width="40" height="40"><h1>stud.kg</h1></a>
             </div>
             <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Меню">
                 <span></span>
@@ -80,24 +80,22 @@
                 </div>
 
                 <div class="settings-section settings-section-modern">
-                    <h3 class="settings-title-modern">Режим теста</h3>
+                    <h3 class="settings-title-modern">Как решать</h3>
                     <div class="settings-test-mode-layout">
-                        <div class="settings-toggles-modern">
-                            <button type="button" id="modeInstantBtn" class="mode-toggle-btn">
-                                Ответы сразу
+                        <div class="mode-seg" role="radiogroup" aria-label="Режим теста">
+                            <button type="button" id="modeInstantBtn" class="mode-seg-btn" aria-pressed="false">
+                                Учёба
+                                <small>Ответ и объяснение сразу</small>
                             </button>
-                            <button type="button" id="timerToggleBtn" class="mode-toggle-btn active">
-                                Таймер
+                            <button type="button" id="timerToggleBtn" class="mode-seg-btn active" aria-pressed="true">
+                                Экзамен
+                                <small>Таймер, разбор в конце</small>
                             </button>
                         </div>
-                        <p class="settings-hint-modern" style="margin: 0.65rem 0 0; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.45;">
-                            «Ответы сразу» — после выбора варианта сразу показываются правильный ответ и объяснение. «Таймер» — объяснения в конце, на странице результатов.
-                        </p>
                         <input type="checkbox" id="useTimer" checked style="display: none;">
                         <div class="form-group timer-box-modern" id="timerGroup">
-                            <label for="timerMinutes">Время на весь блок:</label>
-                            <input type="number" id="timerMinutes" min="1" value="60">
-                            <span>минут</span>
+                            <label for="timerMinutes">Минут на блок</label>
+                            <input type="number" id="timerMinutes" min="1" value="60" inputmode="numeric">
                         </div>
                     </div>
                 </div>
@@ -132,10 +130,11 @@
                         </label>
                         <label class="question-mode-item">
                             <input type="radio" name="questionMode" id="modeFavorites" value="favorites">
-                            <span>Избранные</span>
+                            <span>Из ★ вопросов</span>
                             <em id="modeFavoritesCount">0</em>
                         </label>
                     </div>
+                    <p class="settings-question-hint">«Нерешённые» — ещё не отвечали. «Неправильные» — ошибались раньше.</p>
                 </div>
                 <div class="settings-actions">
                     <button class="btn btn-primary btn-large" id="startTest">Начать тест</button>
@@ -153,7 +152,7 @@
     </footer>
 
     <div id="notification" class="notification"></div>
-    <script src="app.js"></script>
+    <script defer src="app.js?v=20261126p"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             initTheme();

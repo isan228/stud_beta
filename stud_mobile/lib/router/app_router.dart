@@ -9,6 +9,7 @@ import '../screens/auth/register_screen.dart';
 import '../screens/chat/chat_screen.dart';
 import '../screens/contact/contact_screen.dart';
 import '../screens/favorites/favorites_screen.dart';
+import '../screens/flashcards/flashcards_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/news/news_screen.dart';
 import '../screens/profile/change_password_screen.dart';
@@ -23,6 +24,8 @@ import '../screens/tests/test_review_screen.dart';
 import '../screens/tests/test_session_screen.dart';
 import '../screens/tests/test_settings_screen.dart';
 import '../screens/tests/tests_screen.dart';
+import '../screens/usmle/usmle_block_exam_screen.dart';
+import '../screens/usmle/usmle_history_screen.dart';
 import '../screens/usmle/usmle_screen.dart';
 import '../screens/usmle/usmle_test_builder_screen.dart';
 import 'go_router_refresh.dart';
@@ -88,6 +91,33 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/favorites',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (_, __) => const FavoritesScreen(),
+      ),
+      GoRoute(
+        path: '/flashcards',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, state) {
+          final program = state.uri.queryParameters['program'] ?? 'university';
+          return FlashcardsScreen(program: program);
+        },
+      ),
+      GoRoute(
+        path: '/usmle-history',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, __) => const UsmleHistoryScreen(),
+      ),
+      GoRoute(
+        path: '/usmle-blocks/:testId',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) {
+          final testId = int.parse(state.pathParameters['testId']!);
+          final name = state.uri.queryParameters['name'] ?? 'Exam';
+          final kind = state.uri.queryParameters['kind'] ?? 'self_assessment';
+          return UsmleBlockExamScreen(
+            testId: testId,
+            testName: name,
+            kind: kind,
+          );
+        },
       ),
       GoRoute(
         path: '/subscriptions',
@@ -174,12 +204,15 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (!auth.isAuthenticated &&
           (path == '/favorites' ||
+              path == '/flashcards' ||
               path == '/subscriptions' ||
               path == '/chat' ||
               path == '/change-password' ||
               path == '/schedule' ||
               path == '/profile' ||
               path == '/usmle' ||
+              path == '/usmle-history' ||
+              path.startsWith('/usmle-blocks/') ||
               path.startsWith('/usmle-builder/'))) {
         return '/login?redirect=${Uri.encodeComponent(path)}';
       }
@@ -189,7 +222,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
 
       if (auth.isAuthenticated &&
-          path.startsWith('/usmle-builder/')) {
+          (path.startsWith('/usmle-builder/') ||
+              path.startsWith('/usmle-blocks/') ||
+              path == '/usmle-history')) {
         final user = auth.user;
         if (user == null || !user.hasUsmleSubscription) {
           return '/subscriptions?program=usmle';

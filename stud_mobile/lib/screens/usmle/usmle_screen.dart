@@ -50,6 +50,11 @@ class _UsmleScreenState extends ConsumerState<UsmleScreen> {
       return;
     }
 
+    // Подтянуть подписки с /auth/me (после логина могли быть устаревшие флаги)
+    if (!_hasUsmleAccess()) {
+      await ref.read(authProvider.notifier).refreshUser();
+    }
+
     if (!_hasUsmleAccess()) {
       if (!mounted) return;
       setState(() {
@@ -111,6 +116,21 @@ class _UsmleScreenState extends ConsumerState<UsmleScreen> {
                   Text('USMLE', style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 8),
                   const Text('Подготовка к USMLE: Step 1, Step 2, Step 3. Конструктор тестов по тегам.'),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        label: const Text('Карточки USMLE'),
+                        onPressed: () => context.push('/flashcards?program=usmle'),
+                      ),
+                      ActionChip(
+                        label: const Text('История'),
+                        onPressed: () => context.push('/usmle-history'),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -140,12 +160,29 @@ class _UsmleScreenState extends ConsumerState<UsmleScreen> {
   }
 
   void _openTest(TestItem test) {
+    if (test.isSpecialExamFlow) {
+      final kind = test.isNbme || (test.testKind?.toLowerCase().contains('nbme') ?? false)
+          ? 'nbme'
+          : 'self_assessment';
+      context.push(
+        '/usmle-blocks/${test.id}'
+        '?name=${Uri.encodeComponent(test.name)}'
+        '&kind=$kind',
+      );
+      return;
+    }
     context.push(
       '/test-settings/${test.id}?name=${Uri.encodeComponent(test.name)}&program=usmle',
     );
   }
 
   void _openBuilder(TestItem test) {
+    if (test.isSpecialExamFlow) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Для SA/NBME используйте блоки экзамена')),
+      );
+      return;
+    }
     context.push(
       '/usmle-builder/${test.id}?name=${Uri.encodeComponent(test.name)}',
     );

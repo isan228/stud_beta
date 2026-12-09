@@ -69,8 +69,12 @@ class MainShell extends ConsumerWidget {
               switch (value) {
                 case 'favorites':
                   context.push('/favorites');
+                case 'flashcards':
+                  context.push('/flashcards');
                 case 'subscriptions':
                   context.push('/subscriptions');
+                case 'contact':
+                  context.push('/contact');
                 case 'telegram':
                   await _openExternal('https://t.me/stud_kg');
                 case 'instagram':
@@ -88,7 +92,9 @@ class MainShell extends ConsumerWidget {
             itemBuilder: (context) => [
               if (auth.isAuthenticated) ...[
                 const PopupMenuItem(value: 'favorites', child: Text('Избранное')),
+                const PopupMenuItem(value: 'flashcards', child: Text('Карточки')),
                 const PopupMenuItem(value: 'subscriptions', child: Text('Подписки')),
+                const PopupMenuItem(value: 'contact', child: Text('Написать нам')),
               ],
               const PopupMenuItem(value: 'telegram', child: Text('Telegram')),
               const PopupMenuItem(value: 'instagram', child: Text('Instagram')),

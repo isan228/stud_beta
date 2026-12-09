@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1E40AF">
+  <title>Face ID — stud.kg</title>
+  <link rel="stylesheet" href="/styles.css?v=20261209a">
+  <style>
+    body { margin: 0; min-height: 100dvh; background: #0B1220; color: #fff; font-family: system-ui, sans-serif; }
+    .wrap { max-width: 420px; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.5rem; }
+    p { color: rgba(255,255,255,.8); line-height: 1.45; margin: 0 0 1rem; }
+    .err { color: #fca5a5; margin-top: 0.75rem; }
+    .ok { color: #86efac; margin-top: 0.75rem; }
+    button {
+      width: 100%; min-height: 52px; border: 0; border-radius: 10px;
+      background: #2563EB; color: #fff; font-weight: 700; font-size: 1.05rem;
+    }
+    button:disabled { opacity: .6; }
+    .secondary { background: transparent; border: 1.5px solid rgba(255,255,255,.35); margin-top: .65rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 id="title">Подтверждение лицом</h1>
+    <p id="hint">Разрешите камеру, затем улыбнитесь по подсказке — как на сайте.</p>
+    <button type="button" id="startBtn">Запустить камеру</button>
+    <button type="button" id="cancelBtn" class="secondary">Отмена</button>
+    <p id="status" class="err" hidden></p>
+  </div>
+  <script src="/face-id.js"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(location.search);
+      const mode = (params.get('mode') || 'verify').toLowerCase(); // verify | login
+      const challengeToken = params.get('challengeToken') || '';
+      const title = document.getElementById('title');
+      const hint = document.getElementById('hint');
+      const status = document.getElementById('status');
+      const startBtn = document.getElementById('startBtn');
+      const cancelBtn = document.getElementById('cancelBtn');
+
+      function postToApp(payload) {
+        const msg = JSON.stringify(payload);
+        try {
+          if (window.StudMobileFace && typeof StudMobileFace.postMessage === 'function') {
+            StudMobileFace.postMessage(msg);
+            return;
+          }
+        } catch (_) {}
+        try {
+          if (window.webkit?.messageHandlers?.StudMobileFace) {
+            window.webkit.messageHandlers.StudMobileFace.postMessage(msg);
+            return;
+          }
+        } catch (_) {}
+        // Fallback for debugging in browser
+        console.log('StudMobileFace', payload);
+      }
+
+      function showErr(text) {
+        status.hidden = false;
+        status.className = 'err';
+        status.textContent = text;
+      }
+
+      if (mode === 'login') {
+        title.textContent = 'Вход по лицу';
+        hint.textContent = 'Как на сайте: камера, улыбка, затем вход в приложение.';
+      } else if (!challengeToken) {
+        showErr('Нет challengeToken. Вернитесь в приложение и войдите по паролю снова.');
+        startBtn.disabled = true;
+      }
+
+      cancelBtn.addEventListener('click', () => postToApp({ ok: false, cancelled: true }));
+
+      startBtn.addEventListener('click', async () => {
+        if (!window.StudFaceId || !StudFaceId.isSupported()) {
+          showErr('Камера / Face ID недоступны в этом WebView.');
+          return;
+        }
+        startBtn.disabled = true;
+        status.hidden = true;
+        try {
+          StudFaceId.warm();
+          const result = mode === 'login'
+            ? await StudFaceId.login()
+            : await StudFaceId.verifyLogin(challengeToken);
+          status.hidden = false;
+          status.className = 'ok';
+          status.textContent = 'Успешно. Возвращаем в приложение…';
+          postToApp({
+            ok: true,
+            token: result.token,
+            user: result.user || null
+          });
+        } catch (err) {
+          startBtn.disabled = false;
+          if (err && err.message === 'cancelled') {
+            postToApp({ ok: false, cancelled: true });
+            return;
+          }
+          showErr((err && err.message) || 'Не удалось подтвердить лицо');
+          postToApp({ ok: false, error: (err && err.message) || 'face_failed' });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

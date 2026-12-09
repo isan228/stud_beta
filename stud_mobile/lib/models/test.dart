@@ -35,6 +35,9 @@ class TestItem {
     this.correctCount = 0,
     this.percentage = 0,
     this.stepGroup,
+    this.testKind,
+    this.isSelfAssessment = false,
+    this.isNbme = false,
   });
 
   final int id;
@@ -48,9 +51,28 @@ class TestItem {
   final int correctCount;
   final double percentage;
   final String? stepGroup;
+  final String? testKind;
+  final bool isSelfAssessment;
+  final bool isNbme;
+
+  bool get isSpecialExamFlow {
+    final kind = (testKind ?? '').toLowerCase();
+    return isSelfAssessment ||
+        isNbme ||
+        kind == 'self-assessment' ||
+        kind == 'self_assessment' ||
+        kind == 'nbme' ||
+        kind.contains('self') ||
+        kind.contains('nbme');
+  }
 
   factory TestItem.fromJson(Map<String, dynamic> json) {
     final questions = json['Questions'] as List?;
+    final kind = json['testKind'] as String? ?? json['kind'] as String?;
+    final self = json['isSelfAssessment'] == true ||
+        (kind?.toLowerCase().contains('self') ?? false);
+    final nbme = json['isNbme'] == true ||
+        (kind?.toLowerCase().contains('nbme') ?? false);
     return TestItem(
       id: json['id'] as int,
       name: json['name'] as String? ?? '',
@@ -63,6 +85,9 @@ class TestItem {
       correctCount: json['correctCount'] as int? ?? 0,
       percentage: (json['percentage'] as num?)?.toDouble() ?? 0,
       stepGroup: json['stepGroup'] as String?,
+      testKind: kind,
+      isSelfAssessment: self,
+      isNbme: nbme,
     );
   }
 }

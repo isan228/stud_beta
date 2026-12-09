@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 
 <head>
@@ -17,15 +17,15 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
-    <title>Избранное - STUD.kg</title>
-    <link rel="stylesheet" href="styles.css">
+    <title>Избранное - stud.kg</title>
+    <link rel="stylesheet" href="styles.css?v=20261209a">
 </head>
 
 <body>
     <nav class="navbar">
         <div class="container">
             <div class="nav-brand">
-                <a href="/" class="nav-brand-link"><img src="/img/logo.png" alt="" class="nav-logo" width="40" height="40"><h1>stud.kg</h1></a>
+                <a href="/" class="nav-brand-link"><img src="/img/logo-96.webp" alt="" class="nav-logo" decoding="async" width="40" height="40"><h1>stud.kg</h1></a>
             </div>
             <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Меню">
                 <span></span>
@@ -39,7 +39,7 @@
                 <a href="/usmle" class="nav-link">USMLE</a>
                 <a href="/rating" class="nav-link">Рейтинг</a>
                 <a href="/flashcards" class="nav-link">Карточки</a>
-                <a href="/favorites" class="nav-link active" id="favoritesLink">Избранное</a>
+                <a href="/favorites" class="nav-link active" id="favoritesLink">Сохранено</a>
                 <a href="/subscriptions" class="nav-link" id="subscriptionsLink" style="display: none;">Подписки</a>
                 <a href="/profile" class="nav-link" id="profileLink" style="display: none;">Профиль</a>
                 <a href="/mobile" class="nav-link">Приложение</a>
@@ -59,16 +59,23 @@
     <main class="main-content">
         <div class="container">
             <div class="page-header">
-                <h1>Избранные вопросы</h1>
+                <h1>Сохранено</h1>
                 <p class="page-description">
-                    Здесь собраны все вопросы, которые вы добавили в избранное.
-                    Используйте их для повторения сложных тем или создайте персональный тест.
+                    Вопросы ★ и предметы/тесты из каталога — в одном месте.
                 </p>
             </div>
-            <div id="favoritesList" class="favorites-list"></div>
-            <div class="favorites-actions" style="display: none;" id="favoritesActions">
-                <button class="btn btn-primary btn-large" id="startFavoriteTest">Пройти тест из избранного</button>
-                <p class="action-hint">Создайте тест из всех сохраненных вопросов для комплексного повторения</p>
+            <div class="fav-tabs" role="tablist" aria-label="Тип избранного">
+                <button type="button" class="fav-tab is-active" data-fav-tab="questions" role="tab" aria-selected="true">Вопросы</button>
+                <button type="button" class="fav-tab" data-fav-tab="catalog" role="tab" aria-selected="false">Предметы и тесты</button>
+            </div>
+            <div class="fav-panel" data-fav-panel="questions">
+                <div id="favoritesList" class="favorites-list"></div>
+                <div class="favorites-actions" style="display: none;" id="favoritesActions">
+                    <button class="btn btn-primary btn-large" id="startFavoriteTest">Пройти из избранного</button>
+                </div>
+            </div>
+            <div class="fav-panel" data-fav-panel="catalog" hidden>
+                <div id="catalogFavoritesList"></div>
             </div>
         </div>
     </main>
@@ -77,18 +84,18 @@
         <div class="container">
             <div class="footer-content">
                 <div class="footer-section">
-                    <h3>STUD.kg</h3>
+                    <h3>stud.kg</h3>
                     <p>Платформа для подготовки к экзаменам</p>
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>&copy; 2026 STUD.kg. Все права защищены.</p>
+                <p>&copy; 2026 stud.kg. Все права защищены.</p>
             </div>
         </div>
     </footer>
 
     <div id="notification" class="notification"></div>
-    <script src="app.js"></script>
+    <script defer src="app.js?v=20261126p"></script>
 </body>
 
 </html>

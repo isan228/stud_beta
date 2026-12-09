@@ -242,9 +242,14 @@ class _TestSessionScreenState extends ConsumerState<TestSessionScreen> {
                   ),
                   questionStyle: Theme.of(context).textTheme.titleMedium,
                 ),
-                if (question.imageUrl != null) ...[
+                if (question.allImageUrls.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  QuestionImage(url: question.imageUrl!),
+                  ...question.allImageUrls.map(
+                    (url) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: QuestionImage(url: url),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 16),
                 ...question.answers.map((answer) {

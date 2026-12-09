@@ -26,6 +26,7 @@ class Question {
     required this.testId,
     this.testName,
     this.imageUrl,
+    this.imageUrls = const [],
     this.explanation,
     this.explanationImageUrl,
     this.answers = const [],
@@ -36,18 +37,41 @@ class Question {
   final int testId;
   final String? testName;
   final String? imageUrl;
+  final List<String> imageUrls;
   final String? explanation;
   final String? explanationImageUrl;
   final List<Answer> answers;
 
+  /// Все картинки вопроса (legacy imageUrl + imageUrls[] с API).
+  List<String> get allImageUrls {
+    final out = <String>[];
+    void add(String? u) {
+      final v = u?.trim();
+      if (v == null || v.isEmpty) return;
+      if (!out.contains(v)) out.add(v);
+    }
+
+    add(imageUrl);
+    for (final u in imageUrls) {
+      add(u);
+    }
+    return out;
+  }
+
   factory Question.fromJson(Map<String, dynamic> json) {
     final rawAnswers = json['Answers'] as List? ?? [];
+    final rawUrls = json['imageUrls'] as List? ?? [];
+    final urls = rawUrls
+        .map((e) => e?.toString().trim() ?? '')
+        .where((e) => e.isNotEmpty)
+        .toList();
     return Question(
       id: json['id'] as int,
       text: json['text'] as String? ?? '',
       testId: json['testId'] as int? ?? 0,
       testName: json['testName'] as String?,
       imageUrl: json['imageUrl'] as String?,
+      imageUrls: urls,
       explanation: json['explanation'] as String?,
       explanationImageUrl: json['explanationImageUrl'] as String?,
       answers: rawAnswers

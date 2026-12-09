@@ -133,8 +133,24 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         return isUsmleTestSession();
     }
 
+    function getExamUiLang() {
+        try {
+            const saved = localStorage.getItem('examUiLang');
+            if (saved === 'en' || saved === 'ru') return saved;
+        } catch (_) { /* ignore */ }
+        // Для локальной аудитории интерфейс по умолчанию на русском (контент вопросов не трогаем).
+        return 'ru';
+    }
+
+    function setExamUiLang(lang) {
+        const next = lang === 'en' ? 'en' : 'ru';
+        try { localStorage.setItem('examUiLang', next); } catch (_) { /* ignore */ }
+        applyExamChromeLocale(true);
+        applyReviewChromeLocale(true);
+    }
+
     function applyExamChromeLocale(force = false) {
-        const en = isUsmleTestSession();
+        const en = getExamUiLang() === 'en';
         const localeKey = en ? 'en' : 'ru';
         if (!force && window.__examChromeLocaleKey === localeKey) return;
         window.__examChromeLocaleKey = localeKey;
@@ -267,6 +283,57 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         if (calcTitle) calcTitle.textContent = en ? 'Calculator' : 'Калькулятор';
         const shortcutsTitle = document.getElementById('usmleShortcutsTitle');
         if (shortcutsTitle) shortcutsTitle.textContent = en ? 'Keyboard Shortcuts' : 'Горячие клавиши';
+
+        const langRu = document.getElementById('examLangRu');
+        const langEn = document.getElementById('examLangEn');
+        if (langRu) langRu.classList.toggle('active', !en);
+        if (langEn) langEn.classList.toggle('active', en);
+        document.querySelectorAll('.question-explanation-label').forEach((el) => {
+            el.textContent = en ? 'Explanation' : 'Объяснение';
+        });
+    }
+
+    function applyReviewChromeLocale(force = false) {
+        if (!document.body?.classList.contains('uworld-review-page') && !document.getElementById('reviewSplit')) return;
+        const en = getExamUiLang() === 'en';
+        const key = en ? 'review-en' : 'review-ru';
+        if (!force && window.__reviewChromeLocaleKey === key) return;
+        window.__reviewChromeLocaleKey = key;
+        const map = [
+            ['#backToResultBtn span', en ? 'Results' : 'Результаты'],
+            ['#reviewPrevBtn span', en ? 'Previous' : 'Назад'],
+            ['#reviewNextBtn span', en ? 'Next' : 'Далее'],
+            ['#endReviewBtn span', en ? 'End' : 'Конец'],
+            ['.uworld-review-expl-head span', en ? 'Explanation' : 'Объяснение'],
+            ['.usmle-qnav-title', en ? 'Items' : 'Вопросы'],
+            ['#reviewSfLibrary .uworld-sf-tool-full', en ? 'Medical Library' : 'Библиотека'],
+            ['#reviewSfLibrary .uworld-sf-tool-short', en ? 'Library' : 'Библ.'],
+            ['#reviewSfNotebook span', en ? 'Notebook' : 'Блокнот'],
+            ['#reviewSfFlashcards .uworld-sf-tool-full', en ? 'Flashcards' : 'Карточки'],
+            ['#reviewSfFlashcards .uworld-sf-tool-short', en ? 'Cards' : 'Карты'],
+            ['#reviewSfFeedback span', en ? 'Feedback' : 'Отзыв'],
+            ['#reviewSfEnd .uworld-sf-tool-full', en ? 'End Review' : 'Завершить разбор'],
+            ['#reviewSfEnd .uworld-sf-tool-short', en ? 'End' : 'Конец']
+        ];
+        map.forEach(([sel, text]) => {
+            const el = document.querySelector(sel);
+            if (el) el.textContent = text;
+        });
+        const testIdK = document.querySelector('#reviewSessionFooter .uworld-sf-meta:first-child .uworld-sf-k');
+        if (testIdK) testIdK.textContent = en ? 'Test ID' : 'ID теста';
+        const elapsedFull = document.querySelector('#reviewSessionFooter .uworld-sf-k-full');
+        const elapsedShort = document.querySelector('#reviewSessionFooter .uworld-sf-k-short');
+        if (elapsedFull) elapsedFull.textContent = en ? 'REVIEW · Block Time Elapsed' : 'РАЗБОР · Время блока';
+        if (elapsedShort) elapsedShort.textContent = en ? 'Review' : 'Разбор';
+        document.querySelectorAll('#reviewTbLab span, #reviewTbNotes span, #reviewTbCalc span').forEach((el, idx) => {
+            // handled below via titles on buttons
+        });
+        const lab = document.querySelector('#reviewTbLab span');
+        if (lab) lab.textContent = en ? 'Lab Values' : 'Лаб. значения';
+        const notes = document.querySelector('#reviewTbNotes span');
+        if (notes) notes.textContent = en ? 'Notes' : 'Заметки';
+        const calc = document.querySelector('#reviewTbCalc span');
+        if (calc) calc.textContent = en ? 'Calculator' : 'Калькулятор';
     }
 
     function favoriteFlagSvg(filled) {
@@ -765,6 +832,123 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         ensureSubscriptionAlertVisibility();
         ensureUniversitySetupPrompt();
         ensureDirectionSetupPrompt();
+        setupMobileBottomNav();
+        renderHomeStudentHub();
+    }
+
+    function shouldHideMobileBottomNav() {
+        const path = window.location.pathname || '';
+        if (path.includes('/admin') || path.includes('/redact')) return true;
+        if (path === '/login' || path === '/register' || path === '/payment' || path === '/payment/success') return true;
+        if (path === '/test' || path === '/test-review') return true;
+        if (document.body?.classList.contains('test-exam-page')
+            || document.body?.classList.contains('usmle-exam-page')
+            || document.body?.classList.contains('uworld-review-page')) {
+            return true;
+        }
+        return false;
+    }
+
+    function setupMobileBottomNav() {
+        const existing = document.getElementById('mobileBottomNav');
+        if (shouldHideMobileBottomNav()) {
+            if (existing) existing.remove();
+            document.body.classList.remove('has-bottom-nav');
+            return;
+        }
+        if (!document.getElementById('navMenu')) return;
+
+        const path = window.location.pathname || '/';
+        const item = (href, label, paths, svg) => {
+            const active = paths.some((p) => (p === '/' ? path === '/' : path === p || path.startsWith(p + '/')));
+            return `<a href="${href}" class="${active ? 'is-active' : ''}" aria-current="${active ? 'page' : 'false'}">${svg}<span>${label}</span></a>`;
+        };
+        const icon = {
+            tests: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8a2 2 0 0 1 2 2v14l-6-3-6 3V6a2 2 0 0 1 2-2Z"/></svg>',
+            usmle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>',
+            cards: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="12" height="14" rx="2"/><path d="M9 5V4a1 1 0 0 1 1-1h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-1"/></svg>',
+            more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>'
+        };
+
+        const html = [
+            item('/tests', 'Тесты', ['/tests', '/subject-tests', '/test-settings', '/test-result'], icon.tests),
+            item('/usmle', 'USMLE', ['/usmle'], icon.usmle),
+            item('/flashcards', 'Карточки', ['/flashcards', '/usmle-flashcards'], icon.cards),
+            `<button type="button" id="mobileBottomMoreBtn" aria-label="Ещё">${icon.more}<span>Ещё</span></button>`
+        ].join('');
+
+        let bar = existing;
+        if (!bar) {
+            bar = document.createElement('nav');
+            bar.id = 'mobileBottomNav';
+            bar.className = 'mobile-bottom-nav';
+            bar.setAttribute('aria-label', 'Основная навигация');
+            document.body.appendChild(bar);
+        }
+        bar.innerHTML = html;
+        document.body.classList.add('has-bottom-nav');
+
+        const moreBtn = document.getElementById('mobileBottomMoreBtn');
+        const toggle = document.getElementById('mobileMenuToggle');
+        const menu = document.getElementById('navMenu');
+        if (moreBtn && toggle && menu && moreBtn.dataset.bound !== '1') {
+            moreBtn.dataset.bound = '1';
+            moreBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toggle.click();
+                moreBtn.classList.toggle('is-active', menu.classList.contains('active'));
+            });
+        }
+        if (toggle && toggle.dataset.moreLabel !== '1') {
+            toggle.dataset.moreLabel = '1';
+            toggle.setAttribute('aria-label', 'Ещё');
+        }
+    }
+
+    function rememberLastStudy(payload) {
+        try {
+            localStorage.setItem('lastStudy', JSON.stringify({ ...payload, at: Date.now() }));
+        } catch (_) { /* ignore */ }
+    }
+
+    function readLastStudy() {
+        try {
+            const raw = localStorage.getItem('lastStudy');
+            return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function renderHomeStudentHub() {
+        const hub = document.getElementById('homeStudentHub');
+        if (!hub) return;
+        if (!currentUser) {
+            hub.hidden = true;
+            document.body.classList.remove('home-logged-in');
+            return;
+        }
+        document.body.classList.add('home-logged-in');
+        hub.hidden = false;
+        const last = readLastStudy();
+        const continueCard = document.getElementById('homeHubContinue');
+        if (continueCard) {
+            if (last?.href && last?.title) {
+                continueCard.href = last.href;
+                continueCard.querySelector('strong').textContent = 'Продолжить';
+                continueCard.querySelector('span').textContent = last.title;
+            } else {
+                continueCard.href = '/tests';
+                continueCard.querySelector('strong').textContent = 'Начать учёбу';
+                continueCard.querySelector('span').textContent = 'Откройте тесты своего курса';
+            }
+        }
+        const heroSub = document.querySelector('.hero-subtitle');
+        if (heroSub) {
+            const name = (currentUser.username || '').trim();
+            heroSub.textContent = name ? `С возвращением, ${name}` : 'С возвращением';
+        }
     }
 
     function ensureUserChatVisibility() {
@@ -1704,10 +1888,12 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 const mode = testModeInput.value === 'instant' ? 'instant' : 'standard';
                 const isInstant = mode === 'instant';
                 modeInstantBtn.classList.toggle('active', isInstant);
-                timerToggleBtn.classList.toggle('active', !isInstant && useTimerCheckbox.checked);
+                timerToggleBtn.classList.toggle('active', !isInstant);
+                modeInstantBtn.setAttribute('aria-pressed', isInstant ? 'true' : 'false');
+                timerToggleBtn.setAttribute('aria-pressed', !isInstant ? 'true' : 'false');
                 const timerGroup = document.getElementById('timerGroup');
                 if (timerGroup) {
-                    timerGroup.style.display = useTimerCheckbox.checked ? 'flex' : 'none';
+                    timerGroup.style.display = (!isInstant && useTimerCheckbox.checked) ? 'flex' : 'none';
                 }
             };
 
@@ -1728,22 +1914,13 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             modeInstantBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (testModeInput.value === 'instant') {
-                    setTestMode('standard', { timerOn: true });
-                } else {
-                    setTestMode('instant');
-                }
+                setTestMode('instant');
             });
 
             timerToggleBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (testModeInput.value === 'instant') {
-                    setTestMode('standard', { timerOn: true });
-                    return;
-                }
-                useTimerCheckbox.checked = !useTimerCheckbox.checked;
-                applyTestModeUI();
+                setTestMode('standard', { timerOn: true });
             });
 
             setTestMode(testModeInput.value || 'standard', { preserveTimer: true });
@@ -2973,6 +3150,11 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 programType: testMeta.programType || getProgramType()
             }));
 
+            rememberLastStudy({
+                href: `/test-settings?id=${encodeURIComponent(currentTestId)}`,
+                title: testMeta?.name || document.getElementById('testName')?.textContent || 'Последний тест'
+            });
+
             // Переходим на страницу теста
             window.location.href = '/test';
         } catch (error) {
@@ -3392,7 +3574,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
 
         return `
             <div class="question-explanation-box${isUsmle ? ' usmle-explanation-box' : ''}" role="note">
-                <div class="question-explanation-label">${isUsmle ? 'Explanation' : 'Объяснение'}</div>
+                <div class="question-explanation-label">${(isUsmle && getExamUiLang() === 'en') ? 'Explanation' : 'Объяснение'}</div>
                 ${textHtml}
                 ${imgHtml}
             </div>
@@ -4197,6 +4379,8 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             closeUsmleModal('usmleSettingsModal');
             document.getElementById('reportQuestionErrorBtn')?.click();
         });
+        document.getElementById('examLangRu')?.addEventListener('click', () => setExamUiLang('ru'));
+        document.getElementById('examLangEn')?.addEventListener('click', () => setExamUiLang('en'));
         document.getElementById('usmleSettingsFinishBtn')?.addEventListener('click', () => {
             closeUsmleModal('usmleSettingsModal');
             finishTest();
@@ -5311,7 +5495,71 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
     }
 
     // Избранное
+    function setupFavoritesTabs() {
+        const tabs = document.querySelectorAll('.fav-tab');
+        if (!tabs.length || tabs[0].dataset.bound === '1') return;
+        tabs.forEach((tab) => {
+            tab.dataset.bound = '1';
+            tab.addEventListener('click', () => {
+                const name = tab.dataset.favTab;
+                tabs.forEach((t) => t.classList.toggle('is-active', t === tab));
+                document.querySelectorAll('.fav-panel').forEach((panel) => {
+                    panel.hidden = panel.dataset.favPanel !== name;
+                });
+                if (name === 'catalog') loadCatalogFavoritesPanel();
+            });
+        });
+    }
+
+    async function loadCatalogFavoritesPanel() {
+        const container = document.getElementById('catalogFavoritesList');
+        if (!container || !currentToken) return;
+        container.innerHTML = '<p style="color:var(--text-secondary);padding:1rem 0;">Загрузка…</p>';
+        try {
+            const res = await fetch(`${API_URL}/catalog-favorites`, {
+                headers: { Authorization: `Bearer ${currentToken}` }
+            });
+            if (!res.ok) throw new Error('fail');
+            const data = await res.json();
+            const subjects = data.subjects || data.Subjects || [];
+            const tests = data.tests || data.Tests || [];
+            const items = [
+                ...subjects.map((s) => ({
+                    href: `/subject-tests?id=${encodeURIComponent(s.id || s.subjectId)}`,
+                    title: s.name || s.Subject?.name || 'Предмет',
+                    meta: 'Предмет'
+                })),
+                ...tests.map((t) => ({
+                    href: `/test-settings?id=${encodeURIComponent(t.id || t.testId)}`,
+                    title: t.name || t.Test?.name || 'Тест',
+                    meta: 'Тест'
+                }))
+            ];
+            if (!items.length) {
+                container.innerHTML = `
+                <div style="text-align:center;padding:3rem 1.25rem;background:var(--bg-secondary);border-radius:var(--radius-lg);border:1px solid var(--border-light);">
+                    <h3 style="margin-bottom:0.4rem;">Пока пусто</h3>
+                    <p style="color:var(--text-secondary);margin:0 0 1rem;">Отмечайте ★ предметы и тесты в каталоге</p>
+                    <a class="btn btn-primary" href="/tests">К тестам</a>
+                </div>`;
+                return;
+            }
+            container.innerHTML = `<div class="catalog-fav-list">${items.map((it) => `
+                <a class="catalog-fav-item" href="${it.href}">
+                    <div>
+                        <strong>${it.title}</strong>
+                        <span>${it.meta}</span>
+                    </div>
+                    <span aria-hidden="true">→</span>
+                </a>`).join('')}</div>`;
+        } catch (error) {
+            console.error(error);
+            container.innerHTML = '<p style="color:var(--danger-color);">Не удалось загрузить избранное каталога</p>';
+        }
+    }
+
     async function loadFavorites() {
+        setupFavoritesTabs();
         try {
             const response = await fetch(`${API_URL}/favorites`, {
                 headers: {
@@ -5332,10 +5580,10 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
 
             if (validFavorites.length === 0) {
                 container.innerHTML = `
-                <div style="text-align: center; padding: 4rem 2rem; background-color: var(--bg-secondary); border-radius: var(--radius-lg); border: 1px solid var(--border-light);">
-                    <div style="font-size: 3rem; margin-bottom: 1rem;">⭐</div>
+                <div style="text-align: center; padding: 3rem 1.25rem; background-color: var(--bg-secondary); border-radius: var(--radius-lg); border: 1px solid var(--border-light);">
                     <h3 style="margin-bottom: 0.5rem; color: var(--text-color);">Нет избранных вопросов</h3>
-                    <p style="color: var(--text-secondary);">Добавляйте вопросы в избранное во время прохождения тестов для последующего повторения</p>
+                    <p style="color: var(--text-secondary); margin-bottom: 1rem;">Жмите ★ на вопросе во время теста — вернётесь сюда повторить</p>
+                    <a class="btn btn-primary" href="/tests">Выбрать тест</a>
                 </div>
             `;
                 if (actionsDiv) actionsDiv.style.display = 'none';
@@ -5347,14 +5595,14 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                             <div style="display: flex; align-items: start; gap: 0.75rem;">
                                 <span style="color: var(--primary-color); font-weight: 600; min-width: 2rem;">${index + 1}.</span>
                                 <div style="flex: 1;">
-                                    <h4 style="margin-bottom: 0.5rem; color: var(--text-color); font-size: 1.1rem; line-height: 1.5;">${fav.text}</h4>
-                                    <p style="color: var(--text-secondary); font-size: 0.9rem; margin: 0;">
-                                        <strong>Тест:</strong> ${fav.Test?.name || 'Неизвестно'}
+                                    <h4 style="margin-bottom: 0.5rem; color: var(--text-color); font-size: 1.05rem; line-height: 1.45;">${fav.text}</h4>
+                                    <p style="color: var(--text-secondary); font-size: 0.85rem; margin: 0;">
+                                        ${fav.Test?.name || 'Тест'}
                                     </p>
                                 </div>
                             </div>
                         </div>
-                        <button class="btn-icon" onclick="removeFavorite(${fav.id})" title="Удалить из избранного" style="color: var(--danger-color);">
+                        <button class="btn-icon" onclick="removeFavorite(${fav.id})" title="Удалить из избранного" style="color: var(--danger-color); min-width:44px;min-height:44px;">
                             ✕
                         </button>
                     </div>
@@ -5362,7 +5610,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             `).join('');
                 if (actionsDiv) {
                     actionsDiv.style.display = 'block';
-                    document.getElementById('startFavoriteTest').textContent = `Пройти тест из избранного (${validFavorites.length} вопросов)`;
+                    document.getElementById('startFavoriteTest').textContent = `Пройти из избранного (${validFavorites.length})`;
                 }
             }
 
@@ -7048,6 +7296,9 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
     // Экспорт функции для использования в HTML
     window.showTestAnalysis = showTestAnalysis;
     window.renderQuestionExplanationHtml = renderQuestionExplanationHtml;
+    window.applyReviewChromeLocale = applyReviewChromeLocale;
+    window.getExamUiLang = getExamUiLang;
+    window.setExamUiLang = setExamUiLang;
     window.goToQuestion = goToQuestion;
 
     Object.defineProperty(window, 'currentQuestions', {

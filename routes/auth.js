@@ -12,6 +12,7 @@ const {
   normalizeProbeDescriptors,
   rankProfiles,
   isConfidentLoginMatch,
+  loginRejectReason,
   isDuplicateFace,
   matchesProfile
 } = require('../utils/faceMatch');
@@ -353,8 +354,12 @@ router.post('/face/login', async (req, res) => {
 
     const ranking = rankProfiles(probes, await loadLinkedFaceProfiles());
     if (!isConfidentLoginMatch(ranking)) {
+      const best = Number.isFinite(ranking.bestDistance) ? ranking.bestDistance : null;
+      const second = Number.isFinite(ranking.secondDistance) ? ranking.secondDistance : null;
       console.log('[auth/face-login] no_match', {
-        bestDistance: Number.isFinite(ranking.bestDistance) ? ranking.bestDistance.toFixed(3) : null
+        reason: loginRejectReason(ranking),
+        bestDistance: best != null ? best.toFixed(3) : null,
+        secondDistance: second != null && second !== Infinity ? second.toFixed(3) : null
       });
       return res.status(401).json({ error: 'Лицо не распознано. Попробуйте при хорошем освещении или войдите по паролю.' });
     }

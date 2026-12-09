@@ -256,7 +256,7 @@
             <div class="uworld-review-resultbar ${statusClass}">
                 <div class="uworld-review-resultbar-row">
                     <span class="uworld-review-status">${statusText}</span>
-                    <span class="uworld-review-correct-ans">Correct Answer: <strong>${correctAnswer ? letterForAnswer(question, correctAnswer.id) : '—'}</strong></span>
+                    <span class="uworld-review-correct-ans">${(typeof window.getExamUiLang === 'function' && window.getExamUiLang() === 'en') ? 'Correct Answer' : 'Правильный ответ'}: <strong>${correctAnswer ? letterForAnswer(question, correctAnswer.id) : '—'}</strong></span>
                 </div>
                 <div class="uworld-review-resultbar-meta">
                     <span title="Процент пользователей, ответивших правильно">
@@ -654,6 +654,9 @@
 
         currentIndex = 0;
         renderCurrent();
+        if (typeof window.applyReviewChromeLocale === 'function') {
+            window.applyReviewChromeLocale(true);
+        }
     }
 
     document.addEventListener('DOMContentLoaded', init);

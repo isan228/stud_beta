@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const compression = require('compression');
 require('dotenv').config();
 
 const { sequelize } = require('./models');
@@ -10,6 +11,15 @@ const app = express();
 
 // Middleware
 app.use(cors());
+// Gzip/deflate for HTML/CSS/JS/JSON — сильно ускоряет медленный канал
+app.use(compression({
+  threshold: 1024,
+  level: 5,
+  filter: (req, res) => {
+    if (req.headers['x-no-compression']) return false;
+    return compression.filter(req, res);
+  }
+}));
 
 // Защита от path traversal и других атак (ПЕРВЫМ, до всего остального)
 app.use((req, res, next) => {
@@ -199,25 +209,54 @@ Object.keys(pages).forEach(route => {
 app.use(express.static(path.join(__dirname, 'public'), {
   index: false,
   dotfiles: 'deny', // Запрещаем доступ к скрытым файлам
+  etag: true,
+  lastModified: true,
   setHeaders: (res, filePath) => {
     // Безопасные заголовки для статических файлов
     res.set('X-Content-Type-Options', 'nosniff');
 
+    const normalized = String(filePath || '').replace(/\\/g, '/').toLowerCase();
+    const base = path.basename(normalized);
+
     // Uploads: filenames are unique (timestamp); allow long browser/CDN cache
-    const normalized = String(filePath || '').replace(/\\/g, '/');
     if (normalized.includes('/uploads/')) {
       res.set('Cache-Control', 'public, max-age=31536000, immutable');
       return;
     }
-    
-    // Отключаем кеширование для app.js и admin.js, чтобы всегда получать свежие версии
-    if (filePath.includes('app.js') || filePath.includes('admin.js') || filePath.includes('redact.js') || filePath.includes('question-image-form.js') || filePath.includes('redact-login.css')) {
+
+    // Admin/redact tooling — без долгого кэша
+    if (
+      base === 'admin.js' ||
+      base === 'admin.html' ||
+      base === 'redact.js' ||
+      base === 'question-image-form.js' ||
+      base === 'redact-login.css' ||
+      base === 'admin-styles.css' ||
+      base === 'admin-mail.js' ||
+      base === 'admin-mail.css'
+    ) {
       res.set({
         'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
         'Pragma': 'no-cache',
         'Expires': '0'
       });
+      return;
     }
+
+    // Images/fonts/icons — долгий кэш (имена версионируются при замене)
+    if (/\.(png|jpe?g|webp|gif|svg|ico|woff2?|ttf|otf|mp4|webm)$/.test(base)) {
+      res.set('Cache-Control', 'public, max-age=2592000, immutable');
+      return;
+    }
+
+    // CSS/JS ученика — кэш на неделю + revalidate (bust через ?v= в HTML)
+    if (/\.(css|js)$/.test(base)) {
+      res.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+      return;
+    }
+
+    // HTML и прочее
+    res.set('Cache-Control', 'public, max-age=300');
   }
 }));
 

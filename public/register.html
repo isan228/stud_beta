@@ -10,22 +10,29 @@
     <link rel="manifest" href="/site.webmanifest">
     <meta property="og:image" content="https://stud.kg/img/icon-192.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="#1E40AF">
     <title>Регистрация — stud.kg</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261209a">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap"></noscript>
     <style>
         /* ─── Auth page layout ─── */
         .auth-page {
             min-height: 100dvh;
             display: grid;
             grid-template-columns: 1fr 1fr;
+            font-family: var(--font-body);
         }
 
         /* Left panel — illustration / brand */
         .auth-hero {
-            background: linear-gradient(145deg, #0f172a 0%, #1e3a8a 52%, #1d4ed8 100%);
+            background:
+                radial-gradient(ellipse 80% 60% at 70% 0%, rgba(37, 99, 235, 0.35), transparent 55%),
+                linear-gradient(165deg, #0B1220 0%, #142044 55%, #1E40AF 100%);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -40,8 +47,8 @@
             position: absolute;
             inset: 0;
             background:
-                radial-gradient(circle at 20% 20%, rgba(255,255,255,.08) 0%, transparent 50%),
-                radial-gradient(circle at 80% 80%, rgba(255,255,255,.06) 0%, transparent 45%);
+                radial-gradient(circle at 18% 22%, rgba(255,255,255,.06) 0%, transparent 48%),
+                radial-gradient(circle at 85% 78%, rgba(37,99,235,.18) 0%, transparent 42%);
         }
 
         .auth-hero-inner {
@@ -52,10 +59,11 @@
         }
 
         .auth-hero-logo {
-            font-size: 2.5rem;
+            font-family: var(--font-display);
+            font-size: 2.35rem;
             font-weight: 800;
             color: #fff;
-            letter-spacing: -1px;
+            letter-spacing: -0.04em;
             text-decoration: none;
             display: inline-flex;
             align-items: center;
@@ -67,14 +75,14 @@
             width: 40px;
             height: 40px;
             object-fit: contain;
-            border-radius: 10px;
+            border-radius: 8px;
         }
 
         .auth-hero-mark {
             width: 88px;
             height: 88px;
             margin: 0 auto 1.5rem;
-            border-radius: 20px;
+            border-radius: var(--radius-card, 0.65rem);
             display: grid;
             place-items: center;
             background: rgba(15, 23, 42, 0.28);
@@ -90,11 +98,13 @@
         }
 
         .auth-hero h2 {
-            font-size: 1.75rem;
+            font-family: var(--font-display);
+            font-size: 1.65rem;
             font-weight: 700;
             color: #fff;
             margin: 0 0 1rem;
             line-height: 1.3;
+            letter-spacing: -0.02em;
         }
 
         .auth-hero p {
@@ -159,10 +169,11 @@
         }
 
         .auth-form-wrap .auth-top-logo a {
+            font-family: var(--font-display);
             font-size: 2rem;
             font-weight: 800;
             color: var(--primary-color);
-            letter-spacing: -1px;
+            letter-spacing: -0.04em;
             text-decoration: none;
             display: inline-flex;
             align-items: center;
@@ -177,10 +188,12 @@
         }
 
         .auth-form-title {
+            font-family: var(--font-display);
             font-size: 1.75rem;
             font-weight: 700;
             color: var(--text-color);
             margin: 0 0 .4rem;
+            letter-spacing: -0.03em;
         }
 
         .auth-form-subtitle {
@@ -478,23 +491,24 @@
         .auth-submit {
             flex: 1;
             padding: .95rem 1.5rem;
-            background: var(--primary-color);
+            background: var(--accent-cta, var(--primary-color));
             color: #fff;
             border: none;
-            border-radius: .625rem;
+            border-radius: var(--radius, .4rem);
+            font-family: var(--font-body);
             font-size: 1.05rem;
             font-weight: 600;
             cursor: pointer;
             transition: background .2s, transform .1s, box-shadow .2s;
-            box-shadow: 0 2px 12px rgba(37,99,235,.3);
+            box-shadow: var(--shadow-md);
         }
 
         .auth-submit:hover:not(:disabled) {
-            background: #1d4ed8;
-            box-shadow: 0 4px 20px rgba(37,99,235,.4);
+            background: var(--primary-hover);
+            box-shadow: var(--shadow-md);
         }
 
-        .auth-submit:active:not(:disabled) { transform: scale(.98); }
+        .auth-submit:active:not(:disabled) { transform: scale(.97); }
 
         .auth-submit:disabled {
             opacity: .65;
@@ -641,7 +655,7 @@
                 <div class="auth-step-line" id="line-2-3"></div>
                 <div class="auth-step" id="step-indicator-3">
                     <div class="auth-step-circle">3</div>
-                    <span class="auth-step-label">Согласия</span>
+                    <span class="auth-step-label">Доступ</span>
                 </div>
             </div>
 
@@ -775,7 +789,7 @@
                     <div class="auth-field" id="regPlanField">
                         <label>Тариф подписки</label>
                         <p style="margin:0 0 0.65rem;font-size:0.88rem;color:var(--text-secondary);">
-                            Регистрация платная: после оплаты аккаунт создаётся автоматически и открывается полный доступ к выбранной программе.
+                            Выберите срок доступа. На следующем экране — безопасная оплата Finik; аккаунт создаётся сразу после оплаты.
                         </p>
                         <div id="regPlans" class="reg-plans" style="display:grid;gap:0.55rem;">
                             <p style="color:var(--text-muted);font-size:0.9rem;margin:0;">Сначала выберите университет на шаге 1…</p>
@@ -825,14 +839,19 @@
                     </div>
 
                     <div class="auth-field" id="regFaceField">
-                        <label>Лицо для входа</label>
-                        <button type="button" class="faceid-enroll-btn" id="regFaceBtn">
-                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5c1.4 1 3.6 1 5 0"/></svg>
-                            <span id="regFaceBtnText">Отсканировать лицо</span>
+                        <button type="button" class="auth-optional-toggle" id="regFaceToggleBtn" aria-expanded="false">
+                            <span id="regFaceToggleIcon">＋</span> Face ID (необязательно)
                         </button>
-                        <small id="regFaceHint">После оплаты вы будете входить на сайт по лицу — без пароля.</small>
-                        <button type="button" class="auth-optional-toggle" id="regFaceSkipBtn" style="display:none;">Продолжить без Face ID</button>
-                        <span class="field-error-msg" id="err-face"></span>
+                        <div class="auth-optional-body" id="regFaceBody" hidden>
+                            <label>Вход по лицу без пароля</label>
+                            <button type="button" class="faceid-enroll-btn" id="regFaceBtn">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5c1.4 1 3.6 1 5 0"/></svg>
+                                <span id="regFaceBtnText">Отсканировать лицо</span>
+                            </button>
+                            <small id="regFaceHint">Можно пропустить и настроить позже в профиле.</small>
+                            <button type="button" class="auth-optional-toggle" id="regFaceSkipBtn">Продолжить без Face ID</button>
+                            <span class="field-error-msg" id="err-face"></span>
+                        </div>
                     </div>
 
                     <label class="auth-check">
@@ -859,7 +878,7 @@
 
                     <div class="auth-btns">
                         <button type="button" class="auth-btn-back" id="backTo2Btn">← Назад</button>
-                        <button type="submit" class="auth-submit" id="registerSubmitBtn">Оплатить и зарегистрироваться</button>
+                        <button type="submit" class="auth-submit" id="registerSubmitBtn">Перейти к оплате</button>
                     </div>
 
                     <p class="auth-bottom-link">Уже есть аккаунт? <a href="/login">Войти</a></p>
@@ -871,7 +890,7 @@
 </div>
 
 <div id="notification" class="notification"></div>
-<script src="app.js"></script>
+<script defer src="app.js?v=20261126p"></script>
 <script src="face-id.js"></script>
 <script>
     let referralCode = null;
@@ -1207,7 +1226,7 @@
     /* ──────────────── Face ID ──────────────── */
 
     let faceEnrollToken = null;
-    let faceSkipped = false;
+    let faceSkipped = true; // Face ID необязателен по умолчанию
     let faceRegistrationEnabled = true;
 
     async function applyFaceRegistrationSetting() {
@@ -1244,13 +1263,36 @@
         }
     }
 
-    document.getElementById('regFaceBtn').addEventListener('click', async () => {
+    {
+        const regFaceBtn = document.getElementById('regFaceBtn');
+        const warmFace = () => window.StudFaceId && StudFaceId.warm && StudFaceId.warm();
+        regFaceBtn?.addEventListener('pointerenter', warmFace, { once: true });
+        regFaceBtn?.addEventListener('pointerdown', warmFace, { once: true });
+        const faceToggle = document.getElementById('regFaceToggleBtn');
+        const faceBody = document.getElementById('regFaceBody');
+        const faceToggleIcon = document.getElementById('regFaceToggleIcon');
+        faceToggle?.addEventListener('click', () => {
+            const open = faceBody?.hasAttribute('hidden');
+            if (!faceBody) return;
+            if (open) {
+                faceBody.removeAttribute('hidden');
+                faceToggle.setAttribute('aria-expanded', 'true');
+                if (faceToggleIcon) faceToggleIcon.textContent = '−';
+            } else {
+                faceBody.setAttribute('hidden', '');
+                faceToggle.setAttribute('aria-expanded', 'false');
+                if (faceToggleIcon) faceToggleIcon.textContent = '＋';
+            }
+        });
+    }
+    document.getElementById('regFaceBtn')?.addEventListener('click', async () => {
         if (!window.StudFaceId || !StudFaceId.isSupported()) {
             allowFaceSkip('Ваш браузер не даёт доступ к камере. Можно продолжить без Face ID и входить по паролю.');
             return;
         }
         const btn = document.getElementById('regFaceBtn');
         btn.disabled = true;
+        StudFaceId.warm();
         try {
             setFaceEnrolled(await StudFaceId.enrollForRegistration());
             if (typeof showNotification === 'function') showNotification('Лицо сохранено', 'success');
@@ -1347,14 +1389,14 @@
                 const errPromo = document.getElementById('err-promo');
                 if (errPromo && /промокод/i.test(msg)) errPromo.textContent = msg;
                 btn.disabled = false;
-                btn.textContent = 'Оплатить и зарегистрироваться';
+                btn.textContent = 'Перейти к оплате';
                 return;
             }
 
             if (!data.paymentUrl) {
                 if (typeof showNotification === 'function') showNotification('Не получен URL оплаты', 'error');
                 btn.disabled = false;
-                btn.textContent = 'Оплатить и зарегистрироваться';
+                btn.textContent = 'Перейти к оплате';
                 return;
             }
 
@@ -1365,7 +1407,7 @@
         } catch {
             if (typeof showNotification === 'function') showNotification('Ошибка соединения с сервером', 'error');
             btn.disabled = false;
-            btn.textContent = 'Оплатить и зарегистрироваться';
+            btn.textContent = 'Перейти к оплате';
         }
     }, true);
 
@@ -1377,9 +1419,7 @@
         applyReferralLock();
         applyFaceRegistrationSetting();
         if (window.StudFaceId && StudFaceId.isSupported()) {
-            const warmUp = () => faceRegistrationEnabled && StudFaceId.preload();
-            if ('requestIdleCallback' in window) requestIdleCallback(warmUp, { timeout: 2000 });
-            else setTimeout(warmUp, 500);
+            StudFaceId.preload();
         }
         document.getElementById('regProgramUniversity')?.addEventListener('click', () => setRegProgram('university'));
         document.getElementById('regProgramUsmle')?.addEventListener('click', () => setRegProgram('usmle'));

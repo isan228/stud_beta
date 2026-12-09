@@ -4,15 +4,18 @@
     <meta charset="UTF-8">
     <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="#1E40AF">
     <title>Карточки - stud.kg</title>
-    <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="usmle-app.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="styles.css?v=20261209a">
+    <link rel="stylesheet" href="usmle-app.css?v=20261126p">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap" media="print" onload="this.media='all'">
 </head>
 <body>
     <nav class="navbar">
         <div class="container">
-            <div class="nav-brand"><a href="/" class="nav-brand-link"><img src="/img/logo.png" alt="" class="nav-logo" width="40" height="40"><h1>stud.kg</h1></a></div>
+            <div class="nav-brand"><a href="/" class="nav-brand-link"><img src="/img/logo-96.webp" alt="" class="nav-logo" decoding="async" width="40" height="40"><h1>stud.kg</h1></a></div>
             <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Меню">
                 <span></span><span></span><span></span>
             </button>
@@ -29,7 +32,7 @@
                 <a href="/mobile" class="nav-link">Приложение</a>
                 <div class="nav-actions">
                     <button class="theme-toggle" id="themeToggle" aria-label="Переключить тему">
-                        <span class="theme-icon">🌙</span>
+                        <span class="theme-icon"></span>
                     </button>
                     <a href="/login" class="btn btn-primary" id="loginBtn">Войти</a>
                     <a href="/register" class="btn btn-secondary" id="registerBtn">Регистрация</a>
@@ -53,14 +56,17 @@
                     <div class="fc-search-bar fc-study-search-row">
                         <input type="search" id="fcStudySearchInput" class="fc-search-input" placeholder="Поиск колод" autocomplete="off">
                     </div>
-                    <div class="fc-study-table-wrap">
+                    <div id="fcStudyDeckList" class="fc-study-deck-list" aria-live="polite">
+                        <p class="flashcard-empty">Загрузка…</p>
+                    </div>
+                    <div class="fc-study-table-wrap fc-study-table-desktop">
                         <table class="fc-study-table">
                             <thead>
                                 <tr>
                                     <th>Колода</th>
-                                    <th>Новые</th>
-                                    <th>Изучение</th>
-                                    <th>Повтор</th>
+                                    <th title="Ещё не изучали">Новые</th>
+                                    <th title="В процессе">Изучение</th>
+                                    <th title="На повторении">Повтор</th>
                                     <th>Последний раз</th>
                                     <th></th>
                                 </tr>
@@ -116,15 +122,15 @@
                         <div id="fcSessionFooterBack" class="fc-session-actions hidden">
                             <div class="fc-rate-box" id="flashcardRateBox">
                                 <button type="button" class="fc-rate-btn fc-rate-again" id="flashcardRateAgain">
-                                    <span class="fc-rate-interval">&lt;1m</span>
+                                    <span class="fc-rate-interval">~1 мин</span>
                                     <span class="fc-rate-label">Снова</span>
                                 </button>
                                 <button type="button" class="fc-rate-btn fc-rate-good" id="flashcardRateGood">
-                                    <span class="fc-rate-interval">&lt;10m</span>
+                                    <span class="fc-rate-interval">~10 мин</span>
                                     <span class="fc-rate-label">Норм</span>
                                 </button>
                                 <button type="button" class="fc-rate-btn fc-rate-easy" id="flashcardRateEasy">
-                                    <span class="fc-rate-interval">4d</span>
+                                    <span class="fc-rate-interval">~4 дня</span>
                                     <span class="fc-rate-label">Легко</span>
                                 </button>
                             </div>
@@ -136,7 +142,7 @@
     </main>
 
     <div id="notification" class="notification"></div>
-    <script src="app.js"></script>
+    <script defer src="app.js?v=20261126p"></script>
     <script src="flashcards.js"></script>
 </body>
 </html>
