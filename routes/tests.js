@@ -304,6 +304,49 @@ async function findTestIdsWithFreeQuestions(extraWhere = {}) {
   return rows.map((r) => r.testId).filter((id) => Number.isFinite(Number(id)));
 }
 
+/**
+ * Вопросы теста с ответами и тегами — та же форма, что Question.toJSON() с include Answers/Tags,
+ * но без создания экземпляров моделей (в банках по 500+ вопросов это основная часть времени ответа).
+ */
+async function loadTestQuestionsPlain(testId) {
+  const { sequelize } = require('../models');
+  const { QueryTypes } = require('sequelize');
+  const questions = await sequelize.query(
+    `SELECT * FROM "Questions" WHERE "testId" = :testId ORDER BY "createdAt" ASC, id ASC`,
+    { replacements: { testId }, type: QueryTypes.SELECT }
+  );
+  if (!questions.length) return [];
+  const ids = questions.map((q) => q.id);
+  const [answers, tags] = await Promise.all([
+    sequelize.query(
+      `SELECT * FROM "Answers" WHERE "questionId" IN (:ids) ORDER BY id ASC`,
+      { replacements: { ids }, type: QueryTypes.SELECT }
+    ),
+    sequelize.query(
+      `SELECT m."questionId", t.id, t.name, t.slug
+       FROM "QuestionTagMaps" m
+       JOIN "QuestionTags" t ON t.id = m."tagId"
+       WHERE m."questionId" IN (:ids)`,
+      { replacements: { ids }, type: QueryTypes.SELECT }
+    )
+  ]);
+  const answersByQuestion = new Map();
+  for (const a of answers) {
+    if (!answersByQuestion.has(a.questionId)) answersByQuestion.set(a.questionId, []);
+    answersByQuestion.get(a.questionId).push(a);
+  }
+  const tagsByQuestion = new Map();
+  for (const { questionId, ...tag } of tags) {
+    if (!tagsByQuestion.has(questionId)) tagsByQuestion.set(questionId, []);
+    tagsByQuestion.get(questionId).push(tag);
+  }
+  return questions.map((q) => ({
+    ...q,
+    Answers: answersByQuestion.get(q.id) || [],
+    Tags: tagsByQuestion.get(q.id) || []
+  }));
+}
+
 function applyFreeOnlyFilter(questions) {
   return (questions || []).filter((q) => q && (q.isFree === true || q.isFree === 1));
 }
@@ -1983,17 +2026,7 @@ router.get('/tests/:testId/progress', async (req, res) => {
 router.get('/tests/:testId', async (req, res) => {
   try {
     const test = await Test.findByPk(req.params.testId, {
-      include: [{
-        model: Question,
-        as: 'Questions',
-        include: [{
-          model: Answer,
-          as: 'Answers'
-          // Убираем явное указание attributes - Sequelize должен вернуть все поля
-        }, tagsInclude()],
-        separate: true,
-        order: [['createdAt', 'ASC'], ['id', 'ASC']]
-      }, universityInclude()]
+      include: [universityInclude()]
     });
 
     if (!test) {
@@ -2018,6 +2051,7 @@ router.get('/tests/:testId', async (req, res) => {
 
     // Преобразуем в JSON и убеждаемся, что isCorrect присутствует
     const testData = test.toJSON();
+    testData.Questions = await loadTestQuestionsPlain(test.id);
     
     // Явно проверяем и нормализуем isCorrect для всех ответов
     // ВАЖНО: Делаем это ПОСЛЕ toJSON(), чтобы получить чистые данные
@@ -2060,18 +2094,7 @@ router.get('/tests/:testId', async (req, res) => {
 router.post('/tests/:testId/questions', async (req, res) => {
   try {
     const { questionCount, randomizeAnswers, instantFeedbackMode, questionFilters } = req.body;
-    const test = await Test.findByPk(req.params.testId, {
-      include: [{
-        model: Question,
-        as: 'Questions',
-        include: [{
-          model: Answer,
-          as: 'Answers'
-        }, tagsInclude()],
-        separate: true,
-        order: [['createdAt', 'ASC'], ['id', 'ASC']]
-      }]
-    });
+    const test = await Test.findByPk(req.params.testId);
 
     if (!test) {
       return res.status(404).json({ error: 'Тест не найден' });
@@ -2093,8 +2116,7 @@ router.post('/tests/:testId/questions', async (req, res) => {
       if (!filterUser) filterUserId = null;
     }
 
-    // Преобразуем в JSON сразу, чтобы избежать циклических ссылок
-    let questions = test.Questions.map(q => q.toJSON());
+    let questions = await loadTestQuestionsPlain(test.id);
     if (paid.freeQuestionsOnly) {
       questions = applyFreeOnlyFilter(questions);
       if (!questions.length) {
