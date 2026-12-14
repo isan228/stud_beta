@@ -7218,9 +7218,13 @@ body.dark-theme .test-review-explanation-wrap {
     }
 
     .theme-toggle {
-        align-self: center;
+        align-self: flex-start;
         min-width: 48px;
         min-height: 48px;
+    }
+
+    .nav-actions {
+        align-items: stretch;
     }
 
     /* В выезжающем меню профиль не прячем — на планшете нет места под chip-only UX */
@@ -7237,7 +7241,7 @@ body.dark-theme .test-review-explanation-wrap {
     }
 
     .navbar .container {
-        position: relative;
+        position: static;
         flex-wrap: nowrap;
         gap: 1rem;
         align-items: center;
