@@ -11,6 +11,8 @@ let adminChatUsers = [];
 let adminChatsPollInterval = null;
 let adminChatMessagesPollInterval = null;
 const TEST_ERROR_PREFIX = 'Отчет об ошибке в вопросе теста';
+let currentMessageQuestionId = null;
+let currentMessageTestId = null;
 const ADMIN_LIST_CACHE_MS = 60000;
 const adminListCache = {
     subjectsCompact: { data: null, at: 0 },
@@ -77,6 +79,16 @@ function showNotification(message, type = 'info') {
 
 function isTestErrorMessage(message) {
     return message && message.subject === 'bug' && String(message.message || '').startsWith(TEST_ERROR_PREFIX);
+}
+
+function parseQuestionIdFromReport(messageText) {
+    const match = String(messageText || '').match(/Вопрос ID:\s*(\d+)/i);
+    return match ? Number(match[1]) : null;
+}
+
+function parseTestIdFromReport(messageText) {
+    const match = String(messageText || '').match(/Тест:.*\(ID:\s*(\d+)\)/i);
+    return match ? Number(match[1]) : null;
 }
 
 function getMessageSubjectLabel(message) {
@@ -4303,6 +4315,12 @@ function setupAdminEventListeners() {
     }
 
     // Кнопки в модальном окне сообщения
+    const openQuestionFromMessageBtn = document.getElementById('openQuestionFromMessageBtn');
+    if (openQuestionFromMessageBtn) {
+        openQuestionFromMessageBtn.addEventListener('click', () => {
+            openQuestionFromMessageReport();
+        });
+    }
     const saveMessageStatusBtn = document.getElementById('saveMessageStatusBtn');
     if (saveMessageStatusBtn) {
         saveMessageStatusBtn.addEventListener('click', async () => {
@@ -9128,20 +9146,28 @@ async function loadMessages(page = 1) {
                 const date = new Date(msg.createdAt);
                 const isNew = msg.status === 'new';
                 const isTestError = isTestErrorMessage(msg);
+                const reportQuestionId = isTestError ? parseQuestionIdFromReport(msg.message) : null;
+                const reportTestId = isTestError ? parseTestIdFromReport(msg.message) : null;
                 return `
                     <div class="admin-list-item ${isNew ? 'new-message' : ''}" onclick="viewMessage(${Number(msg.id)})" style="cursor: pointer; ${isNew ? 'border-left: 4px solid var(--primary-color);' : ''}">
                         <div style="flex: 1;">
-                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
                                 <strong>${escapeHtml(msg.name)}</strong>
                                 ${isNew ? '<span style="background: var(--primary-color); color: white; padding: 0.125rem 0.5rem; border-radius: 0.25rem; font-size: 0.75rem; font-weight: 600;">НОВОЕ</span>' : ''}
                                 ${isTestError ? '<span style="background: #dc2626; color: #fff; padding: 0.125rem 0.5rem; border-radius: 0.25rem; font-size: 0.72rem; font-weight: 600;">ОШИБКА В ВОПРОСЕ</span>' : ''}
                             </div>
                             <p style="color: var(--text-muted); font-size: 0.875rem; margin: 0.25rem 0;">
                                 ${escapeHtml(msg.email)} • ${escapeHtml(getMessageSubjectLabel(msg))}
+                                ${reportQuestionId ? ` • вопрос #${reportQuestionId}` : ''}
                             </p>
                             <p style="color: var(--text-secondary); font-size: 0.875rem; margin: 0.5rem 0 0; max-width: 600px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">
                                 ${escapeHtml(msg.message)}
                             </p>
+                            ${reportQuestionId ? `
+                            <button type="button" class="btn btn-primary btn-sm" style="margin-top: 0.65rem;"
+                                onclick="event.stopPropagation(); goToReportedQuestion(${reportQuestionId}, ${reportTestId || 'null'})">
+                                Перейти к вопросу
+                            </button>` : ''}
                         </div>
                         <div style="text-align: right; min-width: 120px;">
                             <span style="color: var(--text-muted); font-size: 0.875rem; display: block;">
@@ -9189,6 +9215,12 @@ async function viewMessage(messageId) {
 
         const message = await response.json();
         currentMessageId = message.id;
+        currentMessageQuestionId = isTestErrorMessage(message)
+            ? parseQuestionIdFromReport(message.message)
+            : null;
+        currentMessageTestId = isTestErrorMessage(message)
+            ? parseTestIdFromReport(message.message)
+            : null;
 
         document.getElementById('messageModalName').textContent = message.name;
         document.getElementById('messageModalEmail').textContent = message.email;
@@ -9203,6 +9235,11 @@ async function viewMessage(messageId) {
         });
         document.getElementById('messageModalStatus').value = message.status;
 
+        const openQuestionBtn = document.getElementById('openQuestionFromMessageBtn');
+        if (openQuestionBtn) {
+            openQuestionBtn.style.display = currentMessageQuestionId ? 'inline-flex' : 'none';
+        }
+
         // Если сообщение новое, автоматически помечаем как прочитанное
         if (message.status === 'new') {
             await updateMessageStatus(messageId, 'read');
@@ -9213,6 +9250,47 @@ async function viewMessage(messageId) {
         console.error('Ошибка загрузки сообщения:', error);
         showNotification('Ошибка загрузки сообщения', 'error');
     }
+}
+
+async function goToReportedQuestion(questionId, testId = null) {
+    const qid = parseInt(questionId, 10);
+    const tid = testId != null && testId !== '' ? parseInt(testId, 10) : null;
+    if (!Number.isFinite(qid) || qid <= 0) {
+        showNotification('В отчёте нет ID вопроса', 'error');
+        return;
+    }
+
+    const messageModal = document.getElementById('messageModal');
+    if (messageModal) messageModal.style.display = 'none';
+
+    try {
+        if (typeof switchTab === 'function') {
+            switchTab('questions');
+        }
+        const filter = document.getElementById('questionsTestFilter');
+        if (filter && Number.isFinite(tid) && tid > 0) {
+            if (typeof loadTestsForFilters === 'function') {
+                await loadTestsForFilters();
+            }
+            if (![...filter.options].some((o) => o.value === String(tid))) {
+                const opt = document.createElement('option');
+                opt.value = String(tid);
+                opt.textContent = `Тест #${tid}`;
+                filter.appendChild(opt);
+            }
+            filter.value = String(tid);
+            await loadQuestions();
+        }
+
+        await editQuestion(qid);
+    } catch (error) {
+        console.error('Ошибка перехода к вопросу из отчёта:', error);
+        showNotification(error.message || 'Не удалось открыть вопрос', 'error');
+    }
+}
+
+async function openQuestionFromMessageReport() {
+    return goToReportedQuestion(currentMessageQuestionId, currentMessageTestId);
 }
 
 // Обновление статуса сообщения
@@ -9616,6 +9694,8 @@ window.viewUgcReferrals = viewUgcReferrals;
 window.addAnswer = addAnswer;
 window.loadMessages = loadMessages;
 window.viewMessage = viewMessage;
+window.goToReportedQuestion = goToReportedQuestion;
+window.openQuestionFromMessageReport = openQuestionFromMessageReport;
 window.deleteMessage = deleteMessage;
 window.deleteNews = deleteNews;
 window.markDeviceAlertRead = markDeviceAlertRead;

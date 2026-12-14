@@ -2527,7 +2527,8 @@
                     </select>
                 </div>
             </div>
-            <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+            <div style="display: flex; gap: 1rem; margin-top: 1.5rem; flex-wrap: wrap;">
+                <button type="button" class="btn btn-primary" id="openQuestionFromMessageBtn" style="display: none;">Перейти к вопросу</button>
                 <button type="button" class="btn btn-primary" id="saveMessageStatusBtn">Сохранить статус</button>
                 <button type="button" class="btn btn-danger" id="deleteMessageBtn">Удалить</button>
                 <button type="button" class="btn btn-secondary modal-cancel">Закрыть</button>
@@ -2732,7 +2733,7 @@
 
     <div id="notification" class="notification"></div>
     <script src="question-image-form.js"></script>
-    <script src="admin.js?v=20261214i"></script>
+    <script src="admin.js?v=20261214j"></script>
     <script src="admin-mail.js"></script>
     <!-- app.js не нужен на странице админки, чтобы избежать конфликтов -->
 </body>
