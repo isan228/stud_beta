@@ -9557,6 +9557,47 @@ svg {
     object-fit: contain;
     transform: scaleX(-1);
 }
+@media (max-width: 860px) {
+    .faceid-video,
+    .faceid-overlay {
+        object-fit: cover;
+    }
+    .faceid-welcome {
+        font-size: clamp(1rem, 4.5vw, 1.35rem);
+        padding: 12px 18px;
+        white-space: normal;
+        max-width: min(92vw, 360px);
+        text-align: center;
+    }
+    .faceid-title {
+        font-size: 1.05rem;
+        left: 3.5rem;
+        right: 3.5rem;
+    }
+    .faceid-bottom {
+        padding-left: max(1rem, env(safe-area-inset-left, 0px));
+        padding-right: max(1rem, env(safe-area-inset-right, 0px));
+    }
+    .faceid-panel {
+        width: min(380px, calc(100vw - 1.25rem));
+        max-height: calc(100dvh - 2rem);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    .faceid-prompt {
+        padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
+        align-items: flex-end;
+    }
+    @media (min-height: 560px) {
+        .faceid-prompt { align-items: center; }
+    }
+    .faceid-prompt-card {
+        width: min(400px, 100%);
+        max-height: calc(100dvh - 1.5rem);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
 .faceid-welcome {
     position: absolute;
     left: 50%;
