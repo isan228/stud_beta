@@ -153,8 +153,8 @@ input, textarea, select {
 .navbar {
     background-color: var(--card-bg);
     border-bottom: 1px solid var(--border-color);
-    padding: 0.85rem 0;
-    padding-top: max(0.85rem, var(--safe-top));
+    padding: 0.75rem 0;
+    padding-top: max(0.75rem, var(--safe-top));
     position: sticky;
     top: 0;
     z-index: 1100;
@@ -162,21 +162,27 @@ input, textarea, select {
     animation: slideInDown 0.5s ease-out;
     backdrop-filter: blur(10px);
     background-color: rgba(255, 255, 255, 0.95);
+    overflow-x: clip;
 }
 
 .navbar .container {
     position: relative;
     z-index: 101;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    max-width: 100%;
 }
 
 html[data-theme="dark"] .navbar {
     background-color: rgba(30, 41, 59, 0.95);
 }
 
-.navbar .container {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+.nav-brand {
+    flex: 0 1 auto;
+    min-width: 0;
 }
 
 .nav-brand-link {
@@ -185,6 +191,7 @@ html[data-theme="dark"] .navbar {
     align-items: center;
     gap: 0.55rem;
     min-width: 0;
+    max-width: 100%;
 }
 
 .nav-logo {
@@ -231,27 +238,33 @@ html[data-theme="dark"] .navbar {
 .nav-menu {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    min-width: 0;
 }
 
 .nav-actions {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    flex-shrink: 0;
+    gap: 0.55rem;
 }
 
 .mobile-menu-toggle {
     display: none;
+    flex: 0 0 auto;
     flex-direction: column;
     gap: 4px;
     background: none;
     border: none;
     cursor: pointer;
     padding: 0.5rem;
+    margin-left: auto;
     z-index: 101;
     position: relative;
     pointer-events: auto;
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .mobile-menu-toggle span {
@@ -277,9 +290,19 @@ html[data-theme="dark"] .navbar {
 .nav-link {
     color: var(--text-color);
     text-decoration: none;
-    padding: 0.5rem 1rem;
+    padding: 0.45rem 0.7rem;
     border-radius: 0.5rem;
     transition: var(--transition);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* Узкий десктоп: чуть плотнее, пока ещё горизонтальное меню */
+@media (min-width: 1401px) and (max-width: 1600px) {
+    .nav-menu { gap: 0.2rem; }
+    .nav-link { padding: 0.4rem 0.55rem; font-size: 0.92rem; }
+    .nav-actions { gap: 0.4rem; }
+    .nav-actions .btn { padding: 0.45rem 0.8rem; }
 }
 
 .nav-link:hover {
@@ -7026,12 +7049,12 @@ body.dark-theme .test-review-explanation-wrap {
 }
 
 /* Адаптивность */
-@media (max-width: 1024px) {
+/* До 1400px — гамбургер: все iPad (в т.ч. Pro landscape 1366) и телефоны */
+@media (max-width: 1400px) {
     .container {
         padding: 0 max(16px, var(--safe-left), var(--safe-right));
     }
 
-    /* Улучшение для кнопок назад */
     .btn-secondary {
         min-height: 48px;
         padding: 1rem 1.5rem;
@@ -7050,14 +7073,33 @@ body.dark-theme .test-review-explanation-wrap {
         gap: 1.5rem;
     }
 
-    /* Планшеты: гамбургер вместо длинного горизонтального меню */
+    .navbar {
+        padding: 0.65rem 0;
+        padding-top: max(0.65rem, var(--safe-top));
+    }
+
+    .navbar .container {
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+    }
+
+    .nav-brand h1 {
+        font-size: 1.2rem;
+    }
+
+    .nav-logo {
+        width: 34px;
+        height: 34px;
+    }
+
     .mobile-menu-toggle {
-        display: flex;
-        padding: 0.75rem;
+        display: inline-flex;
+        padding: 0.65rem;
         min-width: 44px;
         min-height: 44px;
         align-items: center;
         justify-content: center;
+        margin-left: auto;
         position: relative;
         z-index: 1001;
         pointer-events: auto;
@@ -7066,8 +7108,9 @@ body.dark-theme .test-review-explanation-wrap {
     }
 
     .mobile-menu-toggle span {
-        width: 26px;
-        height: 3px;
+        width: 22px;
+        height: 2.5px;
+        background-color: var(--text-color);
     }
 
     .nav-menu {
@@ -7075,33 +7118,40 @@ body.dark-theme .test-review-explanation-wrap {
         top: var(--nav-h);
         left: 0;
         right: 0;
+        width: 100%;
+        max-width: 100vw;
         background-color: var(--card-bg);
         border-bottom: 2px solid var(--border-color);
         box-shadow: var(--shadow-xl);
         flex-direction: column;
+        flex-wrap: nowrap;
         align-items: stretch;
         gap: 0;
-        padding: 0.5rem;
-        padding-bottom: max(0.5rem, var(--safe-bottom));
-        transform: translateY(-100%);
+        padding: 0.5rem max(0.75rem, var(--safe-left)) max(0.75rem, var(--safe-bottom));
+        transform: translateY(-110%);
         opacity: 0;
         visibility: hidden;
-        transition: transform 0.3s ease, opacity 0.3s ease, visibility 0.3s ease;
+        pointer-events: none;
+        transition: transform 0.28s ease, opacity 0.28s ease, visibility 0.28s ease;
         z-index: 1090;
         max-height: calc(100dvh - var(--nav-h));
+        max-height: calc(100svh - var(--nav-h));
+        overflow-x: hidden;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
         display: flex !important;
+        box-sizing: border-box;
     }
 
     .nav-menu.active {
         transform: translateY(0);
         opacity: 1;
         visibility: visible;
+        pointer-events: auto;
     }
 
     .nav-link {
-        padding: 1.1rem 1rem;
+        padding: 1rem 1rem;
         font-size: 1.05rem;
         font-weight: 500;
         border-radius: var(--radius);
@@ -7111,10 +7161,17 @@ body.dark-theme .test-review-explanation-wrap {
         min-height: 48px;
         display: flex;
         align-items: center;
+        white-space: normal;
+        flex-shrink: 1;
+    }
+
+    .nav-link:last-of-type {
+        border-bottom: none;
     }
 
     .nav-actions {
         flex-direction: column;
+        flex-shrink: 1;
         width: 100%;
         gap: 0.75rem;
         margin-top: 0.75rem;
@@ -7139,6 +7196,11 @@ body.dark-theme .test-review-explanation-wrap {
         align-self: center;
         min-width: 48px;
         min-height: 48px;
+    }
+
+    /* В выезжающем меню профиль не прячем — на планшете нет места под chip-only UX */
+    .nav-link-hidden-desktop {
+        display: flex !important;
     }
 }
 
