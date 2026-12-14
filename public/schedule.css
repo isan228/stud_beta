@@ -137,6 +137,8 @@
 .schedule-panel .schedule-select,
 .schedule-panel .schedule-week-date {
     width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     min-height: 46px;
     padding: 0.7rem 2.2rem 0.7rem 0.9rem;
     border: 1.5px solid var(--border-color);
@@ -576,5 +578,13 @@ html[data-theme="dark"] .schedule-panel .schedule-week-date {
 @media (max-width: 380px) {
     .schedule-week-nav-btns {
         grid-template-columns: 1fr;
+    }
+
+    .schedule-panel-section {
+        padding: 1rem 0.85rem 1.05rem;
+    }
+
+    .schedule-hero {
+        padding: 1.1rem 1rem;
     }
 }
