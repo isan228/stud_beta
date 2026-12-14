@@ -234,10 +234,10 @@
 
 .tests-subject-card-star {
   position: absolute;
-  top: 0.45rem;
-  right: 0.45rem;
-  width: 2rem;
-  height: 2rem;
+  top: 0.15rem;
+  right: 0.15rem;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -247,6 +247,8 @@
   align-items: center;
   justify-content: center;
   z-index: 2;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .tests-subject-card-star:hover,
@@ -361,12 +363,20 @@
 }
 .test-card .catalog-fav-star {
     position: absolute;
-    top: 0.5rem;
-    right: 0.5rem;
+    top: 0.25rem;
+    right: 0.25rem;
     z-index: 2;
     background: transparent;
     border: none;
     font-size: 1.25rem;
     cursor: pointer;
-    padding: 0.25rem;
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
 }

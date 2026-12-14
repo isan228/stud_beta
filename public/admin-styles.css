@@ -1065,7 +1065,39 @@ body.admin-app-mode .main-content {
     }
 
     .admin-chat-panel {
-        min-height: 60vh;
+        min-height: min(50vh, 420px);
+        max-height: none;
+    }
+
+    .admin-stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+    }
+
+    .admin-table {
+        font-size: 0.88rem;
+    }
+
+    .admin-table th,
+    .admin-table td {
+        padding: 0.55rem 0.45rem;
+    }
+
+    input, select, textarea {
+        max-width: 100%;
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .admin-stats-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-content,
+    .admin-main {
+        padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+        padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
     }
 }
 

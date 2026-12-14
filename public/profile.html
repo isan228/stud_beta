@@ -18,8 +18,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Профиль - stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261214a">
-    <link rel="stylesheet" href="schedule.css?v=20261126p">
+    <link rel="stylesheet" href="styles.css?v=20261214b">
+    <link rel="stylesheet" href="schedule.css?v=20261214b">
 </head>
 
 <body>
@@ -104,17 +104,15 @@
                         <p><strong>Дата регистрации:</strong> <span id="userCreatedAt">-</span></p>
                         <p><strong>Баланс монет:</strong> <span id="userCoins"
                                 style="color: var(--primary-color); font-weight: 600;">0</span></p>
-                        <p><strong>Подписка действует до:</strong> <span id="userSubscriptionEnd"
+                        <p class="profile-sub-row"><strong>Подписка действует до:</strong> <span id="userSubscriptionEnd"
                                 style="color: var(--primary-color); font-weight: 600;">-</span>
-                            <a href="/subscriptions" id="renewSubscriptionBtn" class="btn btn-sm btn-primary"
-                                style="margin-left: 10px; padding: 0.25rem 0.75rem; font-size: 0.8rem; text-decoration: none; display: inline-block;">
+                            <a href="/subscriptions" id="renewSubscriptionBtn" class="btn btn-sm btn-primary profile-sub-btn">
                                 Подписки
                             </a>
                         </p>
-                        <p><strong>USMLE действует до:</strong> <span id="userUsmleSubscriptionEnd"
+                        <p class="profile-sub-row"><strong>USMLE действует до:</strong> <span id="userUsmleSubscriptionEnd"
                                 style="color: var(--primary-color); font-weight: 600;">-</span>
-                            <a href="/subscriptions?program=usmle" class="btn btn-sm btn-primary"
-                                style="margin-left: 10px; padding: 0.25rem 0.75rem; font-size: 0.8rem; text-decoration: none; display: inline-block;">
+                            <a href="/subscriptions?program=usmle" class="btn btn-sm btn-primary profile-sub-btn">
                                 USMLE
                             </a>
                         </p>
@@ -385,6 +383,45 @@
             font-weight: 600;
             margin-bottom: 0.5rem;
             color: var(--text-secondary);
+        }
+
+        .profile-sub-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem 0.75rem;
+        }
+
+        .profile-sub-btn {
+            margin-left: 0;
+            padding: 0.55rem 0.9rem;
+            font-size: 0.9rem;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+        }
+
+        @media (max-width: 480px) {
+            .profile-sub-row {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .profile-sub-btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            #renewalCoinsToUse {
+                width: 100% !important;
+                min-height: 44px;
+                font-size: 16px;
+            }
+
+            .coins-section label {
+                flex-wrap: wrap;
+            }
         }
     </style>
 

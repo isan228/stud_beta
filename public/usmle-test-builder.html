@@ -12,7 +12,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Конструктор теста — USMLE stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261214a">
+    <link rel="stylesheet" href="styles.css?v=20261214b">
     <style>
         .builder-wrap {
             max-width: 860px;
@@ -330,7 +330,7 @@
             bottom: 0;
             background: var(--bg-color);
             border-top: 1px solid var(--border-light);
-            padding: .875rem 0;
+            padding: .875rem 0 max(.875rem, env(safe-area-inset-bottom, 0px));
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -406,14 +406,22 @@
         }
 
         /* ── Responsive ── */
-        @media (max-width: 600px) {
-            .tag-list { grid-template-columns: 1fr; }
+        @media (max-width: 768px) {
             .builder-settings-grid { grid-template-columns: 1fr; }
             .builder-footer { flex-direction: column; align-items: stretch; }
-            .builder-start-btn { width: 100%; text-align: center; min-width: 0; }
-            .toggle-pill { flex: 1; text-align: center; }
-            .builder-header h1 { font-size: 1.375rem; }
+            .builder-start-btn { width: 100%; text-align: center; min-width: 0; min-height: 52px; }
+            .toggle-pill {
+                flex: 1 1 auto;
+                text-align: center;
+                min-height: 44px;
+                white-space: normal;
+            }
+            input[type="number"] { font-size: 16px; min-height: 44px; }
+        }
 
+        @media (max-width: 600px) {
+            .tag-list { grid-template-columns: 1fr; }
+            .builder-header h1 { font-size: 1.375rem; }
             .tag-item { padding: .6rem .65rem; }
             .tag-name, .tag-checkbox { font-size: 16px; }
         }

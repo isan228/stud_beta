@@ -12,7 +12,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Подписки - stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261214a">
+    <link rel="stylesheet" href="styles.css?v=20261214b">
     <style>
         .subs-page {
             max-width: 980px;
@@ -476,16 +476,24 @@
 
         @media (max-width: 900px) {
             .subs-plans { grid-template-columns: repeat(2, 1fr); }
+            .subs-checkout .row { grid-template-columns: 1fr; }
+            .subs-total-box { text-align: left; }
+            .subs-checkout input { font-size: 16px; min-height: 48px; }
+            #subsPayBtn { width: 100%; min-height: 52px; }
         }
 
         @media (max-width: 640px) {
             .subs-hero { padding: 1.35rem 1.15rem; }
             .subs-plans { grid-template-columns: 1fr; }
-            .subs-checkout .row { grid-template-columns: 1fr; }
-            .subs-total-box { text-align: left; }
             .subs-status { padding: 1.1rem; }
             .subs-history-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
             .subs-history-table { min-width: 520px; }
+        }
+
+        @media (max-width: 380px) {
+            .subs-history-table { min-width: 440px; }
+            .subs-history-table th,
+            .subs-history-table td { padding: 0.7rem 0.45rem; font-size: 0.85rem; }
         }
     </style>
 </head>
