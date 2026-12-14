@@ -132,7 +132,12 @@ Flashcard.belongsTo(FlashcardTopic, { foreignKey: 'topicId', as: 'Topic' });
 Subject.hasMany(Test, { foreignKey: 'subjectId', as: 'Tests' });
 Test.belongsTo(Subject, { foreignKey: 'subjectId', as: 'Subject' });
 
-Test.hasMany(Question, { foreignKey: 'testId', onDelete: 'CASCADE', as: 'Questions' });
+Test.hasMany(Question, {
+  foreignKey: 'testId',
+  onDelete: 'CASCADE',
+  as: 'Questions',
+  scope: { isDraft: false }
+});
 Question.belongsTo(Test, { foreignKey: 'testId', as: 'Test' });
 
 Question.hasMany(Answer, { foreignKey: 'questionId', onDelete: 'CASCADE', as: 'Answers' });

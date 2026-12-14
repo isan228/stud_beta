@@ -3463,7 +3463,7 @@ router.get('/questions', adminAuth, async (req, res) => {
     const test = await assertTestScope(req, res, testId);
     if (!test) return;
 
-    const where = { testId };
+    const where = { testId, isDraft: false };
     if (search) {
       where.text = { [Op.iLike]: `%${search}%` };
     }

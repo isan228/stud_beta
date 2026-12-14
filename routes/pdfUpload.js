@@ -406,14 +406,15 @@ async function handleFlashcardsTxtUpload(req, res) {
   });
 }
 
-async function saveParsedQuestions(testId, questions, { perQuestionTags = false, saBlockIndex = null } = {}) {
+async function saveParsedQuestions(testId, questions, { perQuestionTags = false, saBlockIndex = null, asDraft = true } = {}) {
   const createdQuestions = [];
   const blockIdx = saBlockIndex != null ? parseInt(saBlockIndex, 10) : null;
   for (const q of questions) {
     const payload = {
       text: q.text,
       testId: parseInt(testId, 10),
-      explanation: q.explanation || null
+      explanation: q.explanation || null,
+      isDraft: asDraft !== false
     };
     if (Number.isFinite(blockIdx) && blockIdx >= 1 && blockIdx <= 4) {
       payload.saBlockIndex = blockIdx;
@@ -518,10 +519,11 @@ async function handleTxtUpload(req, res, parseOptions) {
   }
 
   const createdQuestions = await saveParsedQuestions(testId, questions, {
-    perQuestionTags: Boolean(parseOptions.requireTags || parseOptions.parseTags)
+    perQuestionTags: Boolean(parseOptions.requireTags || parseOptions.parseTags),
+    asDraft: true
   });
   res.json({
-    message: `Успешно загружено ${createdQuestions.length} вопросов`,
+    message: `Подготовлено ${createdQuestions.length} вопросов (черновик). Нажмите «Готово», чтобы опубликовать.`,
     questions: createdQuestions
   });
 }
@@ -575,11 +577,12 @@ async function handleLinkedTxtUpload(req, res) {
   }
 
   const createdQuestions = await saveParsedQuestions(testId, questions, {
-    perQuestionTags: true
+    perQuestionTags: true,
+    asDraft: true
   });
 
   res.json({
-    message: `Успешно загружено ${createdQuestions.length} связанных USMLE вопросов`,
+    message: `Подготовлено ${createdQuestions.length} связанных USMLE вопросов (черновик). Нажмите «Готово», чтобы опубликовать.`,
     questions: createdQuestions
   });
 }
@@ -642,11 +645,12 @@ async function handleMixedTxtUpload(req, res) {
   }
 
   const createdQuestions = await saveParsedQuestions(testId, questions, {
-    perQuestionTags: true
+    perQuestionTags: true,
+    asDraft: true
   });
 
   res.json({
-    message: `Успешно загружено ${createdQuestions.length} вопросов (связанных: ${stats.linked || 0}, одиночных: ${stats.singles || 0})`,
+    message: `Подготовлено ${createdQuestions.length} вопросов (связанных: ${stats.linked || 0}, одиночных: ${stats.singles || 0}). Нажмите «Готово», чтобы опубликовать.`,
     linkedCount: stats.linked || 0,
     singlesCount: stats.singles || 0,
     questions: createdQuestions
@@ -775,30 +779,25 @@ async function handleSaBlockTxtUpload(req, res) {
     return;
   }
 
-  if (replace) {
-    const existing = await loadSaBlockQuestionRows(Question, testId, blockIndex, ['id', 'saBlockIndex'], perAttempt);
-    const ids = existing.map((q) => q.id);
-    if (ids.length) {
-      await Answer.destroy({ where: { questionId: { [Op.in]: ids } } });
-      await QuestionTagMap.destroy({ where: { questionId: { [Op.in]: ids } } });
-      await Question.destroy({ where: { id: { [Op.in]: ids } } });
-    }
-  }
+  // Замена старых вопросов блока — только при «Готово», не при загрузке черновика
+  const replacePending = Boolean(replace);
 
   const createdQuestions = await saveParsedQuestions(testId, parsed, {
     perQuestionTags: false,
-    saBlockIndex: blockIndex
+    saBlockIndex: blockIndex,
+    asDraft: true
   });
 
   const poolCount = await countQuestionsInSaBlock(Question, testId, blockIndex, perAttempt);
 
   res.json({
-    message: `Block #${blockIndex}: загружено ${createdQuestions.length} вопросов (в пуле блока ${poolCount}; на попытку — ${perAttempt} случайных, таймер ${SA_TIMER_MINUTES} мин)`,
+    message: `Block #${blockIndex}: подготовлено ${createdQuestions.length} вопросов (черновик). Нажмите «Готово», чтобы опубликовать.`,
     blockIndex,
     poolCount,
     questionsPerAttempt: perAttempt,
     questionsPerBlock: perAttempt,
     timerMinutes: SA_TIMER_MINUTES,
+    replacePending,
     questions: createdQuestions
   });
 }
@@ -809,6 +808,101 @@ router.post('/upload-txt-sa-block', adminAuth, upload.single('pdf'), async (req,
   } catch (error) {
     console.error('Ошибка загрузки SA блока:', error);
     res.status(500).json({ error: error.message || 'Ошибка обработки TXT файла' });
+  }
+});
+
+async function destroyDraftQuestionsByIds(ids) {
+  if (!ids.length) return 0;
+  const { Favorite } = require('../models');
+  const { deleteQuestionImageFile } = require('../utils/questionImages');
+  const rows = await Question.findAll({
+    where: { id: { [Op.in]: ids }, isDraft: true },
+    include: [{ model: Answer, as: 'Answers' }]
+  });
+  for (const q of rows) {
+    if (q.imageUrl) deleteQuestionImageFile(q.imageUrl);
+    if (q.explanationImageUrl) deleteQuestionImageFile(q.explanationImageUrl);
+    for (const a of q.Answers || []) {
+      if (a.imageUrl) deleteQuestionImageFile(a.imageUrl);
+    }
+  }
+  const draftIds = rows.map((q) => q.id);
+  if (!draftIds.length) return 0;
+  await Favorite.destroy({ where: { questionId: { [Op.in]: draftIds } } }).catch(() => {});
+  await Answer.destroy({ where: { questionId: { [Op.in]: draftIds } } });
+  await QuestionTagMap.destroy({ where: { questionId: { [Op.in]: draftIds } } });
+  await Question.destroy({ where: { id: { [Op.in]: draftIds }, isDraft: true } });
+  return draftIds.length;
+}
+
+/** Опубликовать черновики после кнопки «Готово» */
+router.post('/upload-finalize', adminAuth, async (req, res) => {
+  try {
+    const questionIds = Array.isArray(req.body?.questionIds)
+      ? [...new Set(req.body.questionIds.map((id) => parseInt(id, 10)).filter((n) => Number.isFinite(n) && n > 0))]
+      : [];
+    if (!questionIds.length) {
+      return res.status(400).json({ error: 'Нет вопросов для публикации' });
+    }
+
+    const drafts = await Question.findAll({
+      where: { id: { [Op.in]: questionIds }, isDraft: true },
+      attributes: ['id', 'testId', 'saBlockIndex']
+    });
+    if (!drafts.length) {
+      return res.json({ message: 'Нечего публиковать', published: 0 });
+    }
+
+    const replacePending = req.body?.replacePending === true || req.body?.replacePending === 'true' || req.body?.replacePending === '1';
+    const blockIndex = parseInt(req.body?.blockIndex, 10);
+    const testId = parseInt(req.body?.testId, 10) || drafts[0].testId;
+
+    if (replacePending && Number.isFinite(testId) && Number.isFinite(blockIndex) && blockIndex >= 1 && blockIndex <= 4) {
+      const draftIdSet = new Set(drafts.map((d) => d.id));
+      const test = await Test.findByPk(testId);
+      const perAttempt = getQuestionsPerBlock(test);
+      const existing = await loadSaBlockQuestionRows(Question, testId, blockIndex, ['id', 'saBlockIndex', 'isDraft'], perAttempt);
+      const toRemove = existing
+        .filter((q) => !draftIdSet.has(q.id) && !q.isDraft)
+        .map((q) => q.id);
+      if (toRemove.length) {
+        const { Favorite } = require('../models');
+        await Favorite.destroy({ where: { questionId: { [Op.in]: toRemove } } }).catch(() => {});
+        await Answer.destroy({ where: { questionId: { [Op.in]: toRemove } } });
+        await QuestionTagMap.destroy({ where: { questionId: { [Op.in]: toRemove } } });
+        await Question.destroy({ where: { id: { [Op.in]: toRemove } } });
+      }
+    }
+
+    const [published] = await Question.update(
+      { isDraft: false },
+      { where: { id: { [Op.in]: drafts.map((d) => d.id) }, isDraft: true } }
+    );
+
+    res.json({
+      message: `Опубликовано вопросов: ${published}`,
+      published
+    });
+  } catch (error) {
+    console.error('Ошибка публикации загрузки:', error);
+    res.status(500).json({ error: error.message || 'Ошибка публикации' });
+  }
+});
+
+/** Отмена предпросмотра — удалить черновики */
+router.post('/upload-discard', adminAuth, async (req, res) => {
+  try {
+    const questionIds = Array.isArray(req.body?.questionIds)
+      ? [...new Set(req.body.questionIds.map((id) => parseInt(id, 10)).filter((n) => Number.isFinite(n) && n > 0))]
+      : [];
+    const discarded = await destroyDraftQuestionsByIds(questionIds);
+    res.json({
+      message: discarded ? `Черновик отменён (${discarded})` : 'Нечего отменять',
+      discarded
+    });
+  } catch (error) {
+    console.error('Ошибка отмены загрузки:', error);
+    res.status(500).json({ error: error.message || 'Ошибка отмены' });
   }
 });
 

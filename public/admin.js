@@ -5356,7 +5356,9 @@ async function handleTxtSaBlockUpload(e) {
                 withExplanations: true,
                 testId,
                 source: 'usmle',
-                successMessage: result.message || `Загружено в блок #${blockIndex}: ${result.questions.length} вопросов`,
+                blockIndex: Number(blockIndex),
+                replacePending: Boolean(result.replacePending),
+                successMessage: result.message || `Опубликовано в блок #${blockIndex}: ${result.questions.length} вопросов`,
                 onDone: () => {
                     loadUsmleSaBlockQuestions(testId, Number(blockIndex));
                 }
@@ -7573,11 +7575,18 @@ function openUploadPreview(questions, options = {}) {
     const hint = document.getElementById('uploadPreviewHint');
     if (!modal || !list) return;
 
+    const questionIds = (Array.isArray(questions) ? questions : [])
+        .map((q) => parseInt(q?.id, 10))
+        .filter((n) => Number.isFinite(n) && n > 0);
+
     pendingUploadFinish = {
         message: options.successMessage || null,
         testId: options.testId != null ? options.testId : lastQuestionUploadTestId,
         source: options.source || adminQuestionUploadSource,
-        onDone: typeof options.onDone === 'function' ? options.onDone : null
+        onDone: typeof options.onDone === 'function' ? options.onDone : null,
+        questionIds,
+        replacePending: Boolean(options.replacePending),
+        blockIndex: options.blockIndex != null ? Number(options.blockIndex) : null
     };
 
     if (title) {
@@ -7585,7 +7594,7 @@ function openUploadPreview(questions, options = {}) {
     }
     if (hint) {
         hint.textContent = options.hint
-            || 'Проверьте вопросы, объяснения и теги. При желании добавьте фото. Завершите загрузку кнопкой «Готово» — до этого список не обновляется.';
+            || 'Проверьте вопросы, объяснения и теги. При желании добавьте фото. Окончательная загрузка — только по кнопке «Готово». Крестик отменяет черновик.';
     }
 
     if (!Array.isArray(questions) || questions.length === 0) {
@@ -7913,29 +7922,91 @@ async function removePreviewAnswerImage(answerId, btn) {
     showNotification('Фото ответа удалено', 'success');
 }
 
-function dismissUploadPreview() {
-    const modal = document.getElementById('uploadPreviewModal');
-    if (modal) modal.style.display = 'none';
-    // Крестик / отмена — без обновления списка и без «Готово»
-    pendingUploadFinish = null;
-}
-
-function closeUploadPreview() {
+async function dismissUploadPreview() {
     const modal = document.getElementById('uploadPreviewModal');
     if (modal) modal.style.display = 'none';
 
     const pending = pendingUploadFinish;
     pendingUploadFinish = null;
+    // Крестик — удаляем черновик, без публикации
+    const ids = pending?.questionIds || [];
+    if (!ids.length) return;
+    try {
+        const response = await fetch(`${ADMIN_API_URL}/upload-discard`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${currentAdminToken}`
+            },
+            body: JSON.stringify({ questionIds: ids })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(result.error || 'Не удалось отменить черновик');
+        }
+        showNotification(result.message || 'Черновик отменён', 'success');
+    } catch (error) {
+        console.error('Ошибка отмены черновика загрузки:', error);
+        showNotification(error.message || 'Ошибка отмены черновика', 'error');
+    }
+}
 
-    if (pending?.testId != null) lastQuestionUploadTestId = pending.testId;
-    if (pending?.source) adminQuestionUploadSource = pending.source;
-    if (pending?.message) showNotification(pending.message, 'success');
+async function closeUploadPreview() {
+    const doneBtn = document.getElementById('uploadPreviewDoneBtn');
+    if (doneBtn) {
+        doneBtn.disabled = true;
+        doneBtn.textContent = 'Публикация…';
+    }
 
-    refreshQuestionsAfterUpload();
+    const pending = pendingUploadFinish;
+    pendingUploadFinish = null;
 
-    if (typeof pending?.onDone === 'function') {
-        try { pending.onDone(); } catch (e) {
-            console.error('Ошибка onDone после предпросмотра:', e);
+    try {
+        const ids = pending?.questionIds || [];
+        if (ids.length) {
+            const response = await fetch(`${ADMIN_API_URL}/upload-finalize`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${currentAdminToken}`
+                },
+                body: JSON.stringify({
+                    questionIds: ids,
+                    testId: pending?.testId,
+                    blockIndex: pending?.blockIndex,
+                    replacePending: Boolean(pending?.replacePending)
+                })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.error || 'Не удалось опубликовать вопросы');
+            }
+        }
+
+        const modal = document.getElementById('uploadPreviewModal');
+        if (modal) modal.style.display = 'none';
+
+        if (pending?.testId != null) lastQuestionUploadTestId = pending.testId;
+        if (pending?.source) adminQuestionUploadSource = pending.source;
+        if (pending?.message) showNotification(pending.message, 'success');
+        else showNotification('Вопросы опубликованы', 'success');
+
+        refreshQuestionsAfterUpload();
+
+        if (typeof pending?.onDone === 'function') {
+            try { pending.onDone(); } catch (e) {
+                console.error('Ошибка onDone после предпросмотра:', e);
+            }
+        }
+    } catch (error) {
+        console.error('Ошибка публикации загрузки:', error);
+        showNotification(error.message || 'Ошибка публикации', 'error');
+        // вернуть pending, чтобы можно было нажать «Готово» снова
+        pendingUploadFinish = pending;
+    } finally {
+        if (doneBtn) {
+            doneBtn.disabled = false;
+            doneBtn.textContent = 'Готово';
         }
     }
 }

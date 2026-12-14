@@ -45,6 +45,12 @@ const Question = sequelize.define('Question', {
     defaultValue: false,
     comment: 'Бесплатный вопрос для незарегистрированных / без подписки'
   },
+  isDraft: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+    comment: 'Черновик после TXT-загрузки; публикуется только по кнопке «Готово» в админке'
+  },
   createdAt: {
     type: DataTypes.DATE,
     defaultValue: DataTypes.NOW

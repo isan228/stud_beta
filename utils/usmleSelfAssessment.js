@@ -81,15 +81,16 @@ function blockSliceBounds(blockIndex, questionsPerBlock = SA_QUESTIONS_PER_BLOCK
 
 async function countQuestionsInSaBlock(QuestionModel, testId, blockIndex, questionsPerBlock = SA_QUESTIONS_PER_BLOCK) {
   const idx = parseInt(blockIndex, 10);
+  const { publishedWhere } = require('./publishedQuestions');
   try {
     const tagged = await QuestionModel.count({
-      where: { testId, saBlockIndex: idx }
+      where: publishedWhere({ testId, saBlockIndex: idx })
     });
     if (tagged > 0) return tagged;
   } catch (_) {}
 
   const all = await QuestionModel.findAll({
-    where: { testId },
+    where: publishedWhere({ testId }),
     attributes: ['id'],
     order: [['createdAt', 'ASC'], ['id', 'ASC']]
   });
@@ -105,8 +106,9 @@ async function loadSaBlockQuestionRows(
   questionsPerBlock = SA_QUESTIONS_PER_BLOCK
 ) {
   const idx = parseInt(blockIndex, 10);
+  const { publishedWhere } = require('./publishedQuestions');
   const findOpts = {
-    where: { testId, saBlockIndex: idx },
+    where: publishedWhere({ testId, saBlockIndex: idx }),
     order: [['createdAt', 'ASC'], ['id', 'ASC']]
   };
   if (attributes) findOpts.attributes = attributes;
@@ -120,7 +122,7 @@ async function loadSaBlockQuestionRows(
   if (tagged.length) return tagged;
 
   const allOpts = {
-    where: { testId },
+    where: publishedWhere({ testId }),
     order: [['createdAt', 'ASC'], ['id', 'ASC']]
   };
   if (attributes) allOpts.attributes = attributes;

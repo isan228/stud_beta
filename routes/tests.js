@@ -51,7 +51,7 @@ async function assertUsmleBankAccess(test, req) {
   }
   if (test.isFree) return { ok: true, freeQuestionsOnly: false };
   if (await requestHasUsmleSubscription(req)) return { ok: true, freeQuestionsOnly: false };
-  const freeCount = await Question.count({ where: { testId: test.id, isFree: true } });
+  const freeCount = await Question.count({ where: { testId: test.id, isFree: true, isDraft: false } });
   if (freeCount > 0) return { ok: true, freeQuestionsOnly: true };
   return {
     ok: false,
@@ -261,7 +261,7 @@ async function assertPaidAccess(test, req) {
         return { ok: false, status: 401, error: 'Недействительный токен' };
       }
     }
-    const freeCount = await Question.count({ where: { testId: test.id, isFree: true } });
+    const freeCount = await Question.count({ where: { testId: test.id, isFree: true, isDraft: false } });
     if (freeCount > 0) return { ok: true, freeQuestionsOnly: true };
     if (!token) {
       return { ok: false, status: 401, error: 'Требуется авторизация для USMLE' };
@@ -284,7 +284,7 @@ async function assertPaidAccess(test, req) {
     }
   }
 
-  const freeCount = await Question.count({ where: { testId: test.id, isFree: true } });
+  const freeCount = await Question.count({ where: { testId: test.id, isFree: true, isDraft: false } });
   if (freeCount > 0) return { ok: true, freeQuestionsOnly: true };
 
   if (!token) {
@@ -297,7 +297,7 @@ async function assertPaidAccess(test, req) {
 async function findTestIdsWithFreeQuestions(extraWhere = {}) {
   const rows = await Question.findAll({
     attributes: ['testId'],
-    where: { isFree: true, ...extraWhere },
+    where: { isFree: true, isDraft: false, ...extraWhere },
     group: ['testId'],
     raw: true
   });
@@ -311,8 +311,9 @@ async function findTestIdsWithFreeQuestions(extraWhere = {}) {
 async function loadTestQuestionsPlain(testId) {
   const { sequelize } = require('../models');
   const { QueryTypes } = require('sequelize');
+  const { publishedSql } = require('../utils/publishedQuestions');
   const questions = await sequelize.query(
-    `SELECT * FROM "Questions" WHERE "testId" = :testId ORDER BY "createdAt" ASC, id ASC`,
+    `SELECT * FROM "Questions" WHERE "testId" = :testId AND ${publishedSql()} ORDER BY "createdAt" ASC, id ASC`,
     { replacements: { testId }, type: QueryTypes.SELECT }
   );
   if (!questions.length) return [];
@@ -356,7 +357,7 @@ function applyFreeOnlyFilter(questions) {
 async function getTestQuestionProgressState(testId, userId) {
   const testIdNum = parseInt(testId, 10);
   const questions = await Question.findAll({
-    where: { testId: testIdNum },
+    where: { testId: testIdNum, isDraft: false },
     attributes: ['id'],
     order: [['id', 'ASC']]
   });
@@ -392,7 +393,7 @@ async function getTestQuestionProgressState(testId, userId) {
         model: Question,
         as: 'Question',
         attributes: ['id', 'testId'],
-        where: { testId: testIdNum },
+        where: { testId: testIdNum, isDraft: false },
         required: true
       }]
     });
@@ -515,7 +516,7 @@ function getSubjectCounts() {
               COUNT(DISTINCT t.id)::int AS tests,
               COUNT(q.id)::int AS questions
        FROM "Tests" t
-       LEFT JOIN "Questions" q ON q."testId" = t.id
+       LEFT JOIN "Questions" q ON q."testId" = t.id AND COALESCE(q."isDraft", false) = false
        WHERE t."subjectId" IS NOT NULL
        GROUP BY t."subjectId"`,
       { type: require('sequelize').QueryTypes.SELECT }
@@ -1104,6 +1105,7 @@ router.get('/usmle/tags/grouped', async (req, res) => {
     } else {
       const usmleQuestions = await Question.findAll({
         attributes: ['id'],
+        where: { isDraft: false },
         include: [{
           model: Test,
           as: 'Test',
@@ -1245,7 +1247,7 @@ router.post('/usmle/custom-test/questions', async (req, res) => {
 
     // Все вопросы этого теста
     const testQuestions = await Question.findAll({
-      where: { testId },
+      where: { testId, isDraft: false },
       attributes: ['id'],
       raw: true
     });
@@ -1321,7 +1323,7 @@ router.post('/usmle/custom-test/questions', async (req, res) => {
     }
 
     const candidateRows = await Question.findAll({
-      where: { id: { [Op.in]: questionIds } },
+      where: { id: { [Op.in]: questionIds }, isDraft: false },
       attributes: ['id', 'text', 'createdAt']
     });
     const limit = Math.min(Math.max(parseInt(questionCount, 10) || 40, 1), candidateRows.length);
@@ -1451,7 +1453,7 @@ async function handleBlockExamBlocks(req, res, expectedKind) {
   }
 
   const perBlock = getQuestionsPerBlock(test);
-  const totalQuestions = await Question.count({ where: { testId } });
+  const totalQuestions = await Question.count({ where: { testId, isDraft: false } });
   const minPoolTotal = SA_BLOCK_COUNT * perBlock;
 
   const latestByBlock = new Map();
