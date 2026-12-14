@@ -2163,6 +2163,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             initScrollAnimations();
         }
         initDocLinks();
+        initSiteInfoBanner();
 
         // Обработка текущего маршрута при загрузке для загрузки данных
         handleRoute(window.location.pathname);
@@ -2182,6 +2183,89 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             });
         } catch (e) {
             console.warn('Не удалось загрузить ссылки на документы:', e);
+        }
+    }
+
+    function shouldHideSiteInfoBanner() {
+        const path = window.location.pathname || '';
+        const body = document.body;
+        if (!body) return true;
+        if (body.classList.contains('test-exam-page')
+            || body.classList.contains('usmle-exam-page')
+            || body.classList.contains('uworld-review-page')) {
+            return true;
+        }
+        return path === '/test'
+            || path.startsWith('/test/')
+            || path.includes('/admin')
+            || path.includes('/redact');
+    }
+
+    function syncSiteBannerOffset(bannerEl) {
+        if (!document.body) return;
+        if (!bannerEl || bannerEl.hidden || shouldHideSiteInfoBanner()) {
+            document.body.style.setProperty('--site-banner-h', '0px');
+            document.body.classList.remove('has-site-banner');
+            return;
+        }
+        const height = Math.ceil(bannerEl.getBoundingClientRect().height || 0);
+        document.body.style.setProperty('--site-banner-h', `${height}px`);
+        document.body.classList.add('has-site-banner');
+    }
+
+    function dismissSiteInfoBanner(bannerEl, textKey) {
+        try {
+            sessionStorage.setItem('siteBannerDismissed', textKey);
+        } catch (_) { /* ignore */ }
+        if (bannerEl) bannerEl.remove();
+        document.body?.classList.add('site-banner-hidden');
+        syncSiteBannerOffset(null);
+    }
+
+    async function initSiteInfoBanner() {
+        if (shouldHideSiteInfoBanner()) return;
+        try {
+            const response = await fetch(`${API_URL}/settings/site-banner`);
+            if (!response.ok) return;
+            const data = await response.json();
+            if (!data?.enabled) return;
+            const text = String(data.text || '').trim();
+            if (!text) return;
+
+            const textKey = text.slice(0, 200);
+            try {
+                if (sessionStorage.getItem('siteBannerDismissed') === textKey) return;
+            } catch (_) { /* ignore */ }
+
+            document.getElementById('siteInfoBanner')?.remove();
+
+            const banner = document.createElement('div');
+            banner.id = 'siteInfoBanner';
+            banner.className = 'site-info-banner';
+            banner.setAttribute('role', 'status');
+            banner.innerHTML = `
+                <svg class="site-info-banner-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path fill="currentColor" d="M12 3.5 21 19H3L12 3.5Zm0 4.2-5.7 9.8h11.4L12 7.7Zm-.9 3.1h1.8v3.6h-1.8V10.8Zm0 5h1.8V17h-1.8v-1.2Z"/>
+                </svg>
+                <span class="site-info-banner-text"></span>
+                <button type="button" class="site-info-banner-close" aria-label="Скрыть уведомление">&times;</button>
+            `;
+            banner.querySelector('.site-info-banner-text').textContent = text;
+            banner.querySelector('.site-info-banner-close')?.addEventListener('click', () => {
+                dismissSiteInfoBanner(banner, textKey);
+            });
+
+            const nav = document.querySelector('.navbar');
+            if (nav?.parentNode) {
+                nav.parentNode.insertBefore(banner, nav);
+            } else {
+                document.body.prepend(banner);
+            }
+
+            syncSiteBannerOffset(banner);
+            window.addEventListener('resize', () => syncSiteBannerOffset(banner), { passive: true });
+        } catch (e) {
+            console.warn('Не удалось загрузить баннер сайта:', e);
         }
     }
 

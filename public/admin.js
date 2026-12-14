@@ -184,7 +184,7 @@ function applyActorUiRestrictions() {
 
     // users + ugc: создание/управление аккаунтами (в т.ч. UGC) — только полный админ
     const fullAdminOnlyTabs = new Set([
-        'dashboard', 'devices', 'loginMethods', 'analytics', 'audit', 'documents', 'schedule',
+        'dashboard', 'devices', 'loginMethods', 'analytics', 'audit', 'documents', 'siteBanner', 'schedule',
         'users', 'ugc', 'subscriptions', 'promo', 'editors', 'news', 'messages', 'chats', 'mail'
     ]);
     document.querySelectorAll('.admin-tab[data-tab]').forEach((btn) => {
@@ -4371,6 +4371,15 @@ function setupAdminEventListeners() {
         saveDocsBtn.addEventListener('click', saveDocumentsSettings);
     }
 
+    const saveSiteBannerBtn = document.getElementById('saveSiteBannerBtn');
+    if (saveSiteBannerBtn) {
+        saveSiteBannerBtn.addEventListener('click', saveSiteBannerSettings);
+    }
+    const siteBannerText = document.getElementById('siteBannerText');
+    if (siteBannerText) {
+        siteBannerText.addEventListener('input', syncSiteBannerPreview);
+    }
+
     const saveLoginMethodsBtn = document.getElementById('saveLoginMethodsBtn');
     if (saveLoginMethodsBtn) {
         saveLoginMethodsBtn.addEventListener('click', saveLoginMethodsSettings);
@@ -4649,6 +4658,62 @@ async function saveDocumentsSettings() {
         }
     } catch (error) {
         console.error('Ошибка сохранения настроек документов:', error);
+        showNotification('Ошибка соединения с сервером', 'error');
+    }
+}
+
+const DEFAULT_SITE_BANNER_TEXT =
+    'На сайте возможны временные сбои из‑за технических работ. Спасибо за понимание.';
+
+function syncSiteBannerPreview() {
+    const textEl = document.getElementById('siteBannerPreviewText');
+    const input = document.getElementById('siteBannerText');
+    if (!textEl) return;
+    const value = String(input?.value || '').trim() || DEFAULT_SITE_BANNER_TEXT;
+    textEl.textContent = value;
+}
+
+async function loadSiteBannerSettings() {
+    try {
+        const response = await fetch(`${ADMIN_API_URL}/settings/site-banner`, {
+            headers: adminAuthHeaders()
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        const enabled = document.getElementById('siteBannerEnabled');
+        const text = document.getElementById('siteBannerText');
+        if (enabled) enabled.checked = !!data.enabled;
+        if (text) text.value = data.text || DEFAULT_SITE_BANNER_TEXT;
+        syncSiteBannerPreview();
+    } catch (error) {
+        console.error('Ошибка загрузки баннера сайта:', error);
+    }
+}
+
+async function saveSiteBannerSettings() {
+    const enabled = document.getElementById('siteBannerEnabled')?.checked === true;
+    const text = String(document.getElementById('siteBannerText')?.value || '').trim();
+    try {
+        const response = await fetch(`${ADMIN_API_URL}/settings/site-banner`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                ...adminAuthHeaders()
+            },
+            body: JSON.stringify({ enabled, text })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            showNotification(result.error || result.errors?.[0]?.msg || 'Ошибка сохранения', 'error');
+            return;
+        }
+        if (document.getElementById('siteBannerText') && result.text) {
+            document.getElementById('siteBannerText').value = result.text;
+        }
+        syncSiteBannerPreview();
+        showNotification('Баннер сохранён', 'success');
+    } catch (error) {
+        console.error('Ошибка сохранения баннера сайта:', error);
         showNotification('Ошибка соединения с сервером', 'error');
     }
 }
@@ -8558,6 +8623,9 @@ function switchTab(tabName, usmleSection) {
             break;
         case 'documents':
             loadDocumentsSettings();
+            break;
+        case 'siteBanner':
+            loadSiteBannerSettings();
             break;
         case 'loginMethods':
             loadLoginMethodsSettings();

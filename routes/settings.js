@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { Setting } = require('../models');
+const { getSiteBanner } = require('../utils/siteBanner');
 
 const DOC_KEYS = {
   publicOfferUrl: 'publicOfferUrl',
@@ -25,6 +26,20 @@ router.get('/docs', async (req, res) => {
   } catch (error) {
     console.error('Ошибка получения настроек документов:', error);
     res.json({ publicOfferUrl: '', privacyPolicyUrl: '' });
+  }
+});
+
+/**
+ * Компактный информационный баннер (техработы)
+ * GET /api/settings/site-banner
+ */
+router.get('/site-banner', async (req, res) => {
+  try {
+    const banner = await getSiteBanner();
+    res.json(banner);
+  } catch (error) {
+    console.error('Ошибка получения баннера сайта:', error);
+    res.json({ enabled: false, text: '' });
   }
 });
 

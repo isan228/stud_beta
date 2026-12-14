@@ -17,8 +17,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Админ-панель - stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261214h">
-    <link rel="stylesheet" href="admin-styles.css?v=20261214h">
+    <link rel="stylesheet" href="styles.css?v=20261214m">
+    <link rel="stylesheet" href="admin-styles.css?v=20261214m">
     <link rel="stylesheet" href="admin-mail.css">
 </head>
 <body>
@@ -185,6 +185,10 @@
                             <button type="button" class="admin-tab" data-tab="documents" data-title="Документы">
                                 <span class="admin-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M15 3v5h5M9 13h6M9 17h6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></span>
                                 <span class="admin-tab-label">Документы</span>
+                            </button>
+                            <button type="button" class="admin-tab" data-tab="siteBanner" data-title="Баннер сайта">
+                                <span class="admin-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16v10H4V7Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M8 11h8M8 14h5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></span>
+                                <span class="admin-tab-label">Баннер</span>
                             </button>
                         </div>
 
@@ -774,6 +778,33 @@
                 </div>
 
                 <!-- Документы (оферта, политика конфиденциальности) -->
+                <div id="siteBannerTab" class="admin-tab-content">
+                    <div class="admin-section-header">
+                        <h2>Информационный баннер</h2>
+                        <p class="page-description" style="margin-top: 0.5rem;">Компактное предупреждение вверху сайта о возможных сбоях во время техработ. Не показывается на страницах прохождения теста.</p>
+                    </div>
+                    <div class="admin-documents-form" style="max-width: 640px; margin-top: 1.5rem;">
+                        <div class="form-group checkbox-group" style="margin-bottom: 1.25rem;">
+                            <label>
+                                <input type="checkbox" id="siteBannerEnabled">
+                                <span>Показывать баннер на сайте</span>
+                            </label>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1.25rem;">
+                            <label for="siteBannerText">Текст баннера</label>
+                            <textarea id="siteBannerText" rows="3" maxlength="500" placeholder="На сайте возможны временные сбои из‑за технических работ. Спасибо за понимание."></textarea>
+                            <small class="form-hint" style="display:block;margin-top:0.35rem;color:var(--text-muted);">До 500 символов</small>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1.5rem;">
+                            <label>Превью</label>
+                            <div id="siteBannerPreview" class="site-info-banner site-info-banner--preview" role="status">
+                                <span class="site-info-banner-text" id="siteBannerPreviewText"></span>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="saveSiteBannerBtn">Сохранить баннер</button>
+                    </div>
+                </div>
+
                 <div id="documentsTab" class="admin-tab-content">
                     <div class="admin-section-header">
                         <h2>Документы сайта</h2>
@@ -2733,7 +2764,7 @@
 
     <div id="notification" class="notification"></div>
     <script src="question-image-form.js"></script>
-    <script src="admin.js?v=20261214k"></script>
+    <script src="admin.js?v=20261214m"></script>
     <script src="admin-mail.js"></script>
     <!-- app.js не нужен на странице админки, чтобы избежать конфликтов -->
 </body>

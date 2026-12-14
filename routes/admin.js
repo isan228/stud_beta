@@ -4735,6 +4735,37 @@ router.put('/settings/login-methods', adminAuth, requireFullAdmin, async (req, r
   }
 });
 
+router.get('/settings/site-banner', adminAuth, requireFullAdmin, async (req, res) => {
+  try {
+    const { getSiteBanner } = require('../utils/siteBanner');
+    res.json(await getSiteBanner());
+  } catch (error) {
+    console.error('Ошибка получения баннера сайта:', error);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+router.put('/settings/site-banner', adminAuth, requireFullAdmin, [
+  body('enabled').optional().isBoolean().withMessage('enabled должен быть boolean'),
+  body('text').optional({ values: 'null' }).isString().isLength({ max: 500 }).withMessage('Текст до 500 символов')
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    const { saveSiteBanner } = require('../utils/siteBanner');
+    const banner = await saveSiteBanner({
+      enabled: req.body.enabled === true || req.body.enabled === 'true',
+      text: req.body.text
+    });
+    res.json({ message: 'Баннер сохранён', ...banner });
+  } catch (error) {
+    console.error('Ошибка сохранения баннера сайта:', error);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
 // Промокоды
 router.get('/promo-codes', adminAuth, requireFullAdmin, async (req, res) => {
   try {
