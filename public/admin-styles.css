@@ -508,9 +508,17 @@ body.admin-app-mode .main-content {
     border: 1px solid var(--border-light);
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-start;
     gap: 1rem;
     transition: all 0.3s ease;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.admin-list-item > div {
+    min-width: 0;
+    max-width: 100%;
 }
 
 .admin-list-item:hover {
@@ -522,6 +530,15 @@ body.admin-app-mode .main-content {
     margin: 0 0 0.5rem 0;
     color: var(--text-color);
     font-size: 1.1rem;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
+}
+
+.admin-list-item p {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
 }
 
 .question-image-preview-wrap {
@@ -587,6 +604,9 @@ body.admin-app-mode .main-content {
     color: var(--text-color);
     line-height: 1.5;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
 }
 
 .upload-preview-question-media-row,
@@ -595,6 +615,7 @@ body.admin-app-mode .main-content {
     grid-template-columns: 110px 1fr;
     gap: 0.75rem;
     align-items: start;
+    min-width: 0;
 }
 
 .upload-preview-answer {
@@ -605,6 +626,18 @@ body.admin-app-mode .main-content {
     border: 1px solid var(--border-light);
     background: var(--card-bg);
     margin-bottom: 0.5rem;
+    min-width: 0;
+}
+
+@media (max-width: 720px) {
+    .upload-preview-question-media-row,
+    .upload-preview-answer {
+        grid-template-columns: 1fr;
+    }
+
+    .upload-preview-answer {
+        grid-template-columns: 1fr;
+    }
 }
 
 .upload-preview-answer.is-correct {
@@ -750,12 +783,22 @@ body.admin-app-mode .main-content {
     font-weight: 600;
     color: var(--text-color);
     border-bottom: 2px solid var(--border-light);
+    vertical-align: top;
 }
 
 .admin-table td {
     padding: 1rem;
     border-bottom: 1px solid var(--border-light);
     color: var(--text-color);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 28rem;
+}
+
+.admin-table td .btn,
+.admin-table td .btn-sm {
+    white-space: normal;
 }
 
 .admin-table tbody tr:hover {
@@ -1047,7 +1090,19 @@ body.admin-app-mode .main-content {
 
     .admin-list-item {
         flex-direction: column;
-        align-items: flex-start;
+        align-items: stretch;
+        padding: 1rem;
+    }
+
+    .admin-list-item > div[style*="display: flex"] {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    .admin-list-item .btn,
+    .admin-list-item .btn-sm {
+        flex: 1 1 auto;
+        min-height: 44px;
     }
 
     .admin-table-container {
@@ -1098,6 +1153,26 @@ body.admin-app-mode .main-content {
     .admin-main {
         padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
         padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+    }
+
+    .admin-table-container {
+        padding: 0.5rem;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .admin-table {
+        min-width: 520px;
+    }
+
+    .admin-table th,
+    .admin-table td {
+        max-width: 12rem;
+        font-size: 0.82rem;
+    }
+
+    .admin-section-header h2,
+    .admin-page-title {
+        overflow-wrap: anywhere;
     }
 }
 

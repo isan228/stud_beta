@@ -1459,6 +1459,9 @@ html[data-theme="dark"] .navbar {
     border: 1px solid var(--border-light);
     position: relative;
     overflow: hidden;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     animation: slideInUp 0.6s ease-out;
@@ -1538,6 +1541,59 @@ html[data-theme="dark"] .navbar {
     color: var(--text-color);
     font-size: 1.25rem;
     font-weight: 600;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.test-card-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.4rem 0.55rem;
+    margin-bottom: 0.75rem;
+    min-width: 0;
+}
+
+.test-card-name {
+    flex: 1 1 8rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.3;
+}
+
+.test-card-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    max-width: 100%;
+}
+
+.test-card-badge {
+    display: inline-flex;
+    align-items: center;
+    color: #fff;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+.test-card-badge-free { background: #10b981; }
+.test-card-badge-locked { background: #6b7280; }
+.test-card-badge-uni {
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+}
+
+.test-card-desc {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
 }
 
 .subject-card p, .test-card p {
@@ -1545,6 +1601,7 @@ html[data-theme="dark"] .navbar {
     font-size: 0.95rem;
     line-height: 1.6;
     margin: 0;
+    overflow-wrap: anywhere;
 }
 
 /* Настройки теста */
@@ -10551,13 +10608,39 @@ body.home-logged-in .hero-actions {
         padding-right: max(12px, var(--safe-right));
     }
 
-    .card, .test-card, .settings-card {
+    .card, .test-card, .settings-card, .subject-card {
         max-width: 100%;
+    }
+
+    .subject-card, .test-card {
+        padding: 1.15rem 1rem;
+    }
+
+    .test-card-title,
+    .subject-card h3,
+    .test-card h3 {
+        font-size: 1.05rem;
     }
 
     .fc-mobile-deck-cta {
         min-height: 44px;
         width: 100%;
+    }
+
+    .question-text,
+    .usmle-question-stem,
+    .answer-option-text,
+    .answer-item {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        max-width: 100%;
+    }
+
+    .question-image-wrap img,
+    .answer-option-image,
+    .test-content img {
+        max-width: 100%;
+        height: auto;
     }
 }
 

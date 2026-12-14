@@ -2561,16 +2561,15 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         const isFree = test.isFree || false;
         const qCount = getTestQuestionCount(test);
         const uniTag = test.University?.shortName
-            ? `<span style="background: var(--bg-secondary); color: var(--text-secondary); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; margin-left: 0.5rem;">${test.University.shortName}</span>`
+            ? `<span class="test-card-badge test-card-badge-uni">${test.University.shortName}</span>`
             : '';
-        const badgeStyle = 'color: white; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; margin-left: 0.5rem;';
         let freeBadge = '';
         if (isFree) {
-            freeBadge = `<span style="background: #10b981; ${badgeStyle}">БЕСПЛАТНО</span>`;
+            freeBadge = `<span class="test-card-badge test-card-badge-free">БЕСПЛАТНО</span>`;
         } else if (test.hasFreeQuestions) {
-            freeBadge = `<span style="background: #10b981; ${badgeStyle}">ЕСТЬ БЕСПЛАТНЫЕ ВОПРОСЫ</span>`;
+            freeBadge = `<span class="test-card-badge test-card-badge-free">ЕСТЬ БЕСПЛАТНЫЕ</span>`;
         } else if (!canAccessTest(test)) {
-            freeBadge = `<span style="background: #6b7280; ${badgeStyle}" title="Нужна подписка">🔒 ПО ПОДПИСКЕ</span>`;
+            freeBadge = `<span class="test-card-badge test-card-badge-locked" title="Нужна подписка">🔒 ПОДПИСКА</span>`;
         }
         const cardClass = 'test-card card-animate';
         const isFav = !!test.isFavorite;
@@ -2582,9 +2581,9 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 onclick="handleTestCardClick(${test.id})"
                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleTestCardClick(${test.id});}">
                 ${starBtn}
-                <h3>${test.name} ${freeBadge}${uniTag}</h3>
+                <h3 class="test-card-title"><span class="test-card-name">${test.name}</span><span class="test-card-badges">${freeBadge}${uniTag}</span></h3>
                 <p><strong>Вопросов:</strong> ${qCount}</p>
-                ${test.description ? `<p style="margin-top: 0.5rem; font-size: 0.9rem;">${test.description}</p>` : ''}
+                ${test.description ? `<p class="test-card-desc">${test.description}</p>` : ''}
             </div>
         `;
     }
