@@ -3520,9 +3520,14 @@ async function saveQuestion(e) {
                 });
             }
         } else {
-            const result = await response.json();
+            const result = await response.json().catch(() => ({}));
             const validationError = result.errors?.[0]?.msg;
-            showNotification(validationError || result.error || 'Ошибка сохранения', 'error');
+            if (response.status === 409 || result.duplicate) {
+                window.alert(result.error || 'Такой вопрос уже есть');
+                showNotification(result.error || 'Такой вопрос уже есть', 'error');
+            } else {
+                showNotification(validationError || result.error || 'Ошибка сохранения', 'error');
+            }
         }
     } catch (error) {
         console.error('Ошибка сохранения вопроса:', error);
@@ -5368,6 +5373,7 @@ async function handleTxtSaBlockUpload(e) {
         if (statusText) statusText.textContent = 'Предпросмотр…';
         document.getElementById('txtSaBlockUploadModal').style.display = 'none';
         usmleSaActiveBlockIndex = Number(blockIndex);
+        notifySkippedDuplicates(result);
         if (typeof openUploadPreview === 'function' && result.questions?.length) {
             openUploadPreview(result.questions, {
                 title: `Block #${blockIndex}: ${result.questions.length} вопросов`,
@@ -5382,7 +5388,7 @@ async function handleTxtSaBlockUpload(e) {
                 }
             });
         } else {
-            showNotification(result.message || 'Загружено', 'success');
+            showNotification(result.message || 'Загружено', result.skippedCount ? 'error' : 'success');
             await loadUsmleSaBlockQuestions(testId, Number(blockIndex));
         }
     } catch (err) {
@@ -7124,6 +7130,11 @@ async function handlePdfUpload(e) {
                 if (progressDiv) progressDiv.style.display = 'none';
                 if (progressBar) progressBar.style.width = '0%';
 
+                notifySkippedDuplicates(result);
+                if (!(result.questions || []).length) {
+                    showNotification(result.message || 'Все вопросы уже есть в тесте — дубликаты не загружены', 'error');
+                    return;
+                }
                 openUploadPreview(result.questions || [], {
                     title: `Загружено ${result.questions.length} вопросов`,
                     withExplanations: false,
@@ -7220,6 +7231,11 @@ async function handleTxtExplainedPlainUpload(e) {
                 if (progressDiv) progressDiv.style.display = 'none';
                 if (progressBar) progressBar.style.width = '0%';
 
+                notifySkippedDuplicates(result);
+                if (!(result.questions || []).length) {
+                    showNotification(result.message || 'Все вопросы уже есть в тесте — дубликаты не загружены', 'error');
+                    return;
+                }
                 openUploadPreview(result.questions || [], {
                     title: `Загружено ${result.questions.length} вопросов с объяснениями`,
                     withExplanations: true,
@@ -7301,6 +7317,11 @@ async function handleTxtExplainedUpload(e) {
                 if (progressDiv) progressDiv.style.display = 'none';
                 if (progressBar) progressBar.style.width = '0%';
 
+                notifySkippedDuplicates(result);
+                if (!(result.questions || []).length) {
+                    showNotification(result.message || 'Все вопросы уже есть в тесте — дубликаты не загружены', 'error');
+                    return;
+                }
                 openUploadPreview(result.questions || [], {
                     title: `Загружено ${result.questions.length} вопросов с объяснениями и тегами`,
                     withExplanations: true,
@@ -7381,6 +7402,11 @@ async function handleTxtLinkedUpload(e) {
                 if (progressDiv) progressDiv.style.display = 'none';
                 if (progressBar) progressBar.style.width = '0%';
 
+                notifySkippedDuplicates(result);
+                if (!(result.questions || []).length) {
+                    showNotification(result.message || 'Все вопросы уже есть в тесте — дубликаты не загружены', 'error');
+                    return;
+                }
                 openUploadPreview(result.questions || [], {
                     title: `Загружено ${result.questions.length} связанных USMLE вопросов`,
                     withExplanations: true,
@@ -7463,6 +7489,11 @@ async function handleTxtMixedUpload(e) {
                 if (progressDiv) progressDiv.style.display = 'none';
                 if (progressBar) progressBar.style.width = '0%';
 
+                notifySkippedDuplicates(result);
+                if (!(result.questions || []).length) {
+                    showNotification(result.message || 'Все вопросы уже есть в тесте — дубликаты не загружены', 'error');
+                    return;
+                }
                 openUploadPreview(result.questions || [], {
                     title: `Загружено ${result.questions.length} (связанных: ${linked}, одиночных: ${singles})`,
                     withExplanations: true,
@@ -7586,7 +7617,28 @@ function renderUploadPreviewMedia(url, emptyLabel) {
     return `<span class="upload-preview-media-empty">${escapeUploadPreviewHtml(emptyLabel)}</span>`;
 }
 
+function notifySkippedDuplicates(result) {
+    const skipped = Array.isArray(result?.skippedDuplicates) ? result.skippedDuplicates : [];
+    const count = Number(result?.skippedCount) || skipped.length;
+    if (!count) return;
+    const lines = skipped.slice(0, 8).map((item, index) => {
+        const text = String(item?.text || '').replace(/\s+/g, ' ').trim();
+        const short = text.length > 120 ? `${text.slice(0, 120)}…` : text;
+        return `${index + 1}. ${short || '(без текста)'}`;
+    });
+    const more = count > lines.length ? `\n…и ещё ${count - lines.length}` : '';
+    window.alert(
+        `Такой вопрос уже есть — дубликаты не загружены (${count}).\n` +
+        `Повторная загрузка удалена, в тесте остался существующий вопрос.\n\n` +
+        (lines.length ? `${lines.join('\n')}${more}` : '')
+    );
+    showNotification(`Пропущено дублей: ${count}`, 'error');
+}
+
 function openUploadPreview(questions, options = {}) {
+    if (options.uploadResult) {
+        notifySkippedDuplicates(options.uploadResult);
+    }
     const modal = document.getElementById('uploadPreviewModal');
     const list = document.getElementById('uploadPreviewList');
     const title = document.getElementById('uploadPreviewTitle');

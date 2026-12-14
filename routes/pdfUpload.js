@@ -407,12 +407,28 @@ async function handleFlashcardsTxtUpload(req, res) {
 }
 
 async function saveParsedQuestions(testId, questions, { perQuestionTags = false, saBlockIndex = null, asDraft = true } = {}) {
+  const { normalizeQuestionText, loadNormalizedTextMap } = require('../utils/questionDuplicates');
   const createdQuestions = [];
+  const skippedDuplicates = [];
   const blockIdx = saBlockIndex != null ? parseInt(saBlockIndex, 10) : null;
+  const tid = parseInt(testId, 10);
+  const existingNorm = await loadNormalizedTextMap(Question, tid);
+  const batchNorm = new Set();
+
   for (const q of questions) {
+    const key = normalizeQuestionText(q.text);
+    if (key && (existingNorm.has(key) || batchNorm.has(key))) {
+      skippedDuplicates.push({
+        text: String(q.text || '').slice(0, 240),
+        existingId: existingNorm.get(key) || null,
+        reason: existingNorm.has(key) ? 'already_in_test' : 'duplicate_in_file'
+      });
+      continue;
+    }
+
     const payload = {
       text: q.text,
-      testId: parseInt(testId, 10),
+      testId: tid,
       explanation: q.explanation || null,
       isDraft: asDraft !== false
     };
@@ -442,6 +458,11 @@ async function saveParsedQuestions(testId, questions, { perQuestionTags = false,
       tags = await syncQuestionTagsByModels(question.id, tagModels);
     }
 
+    if (key) {
+      batchNorm.add(key);
+      existingNorm.set(key, question.id);
+    }
+
     createdQuestions.push({
       id: question.id,
       text: question.text,
@@ -453,7 +474,26 @@ async function saveParsedQuestions(testId, questions, { perQuestionTags = false,
       tags
     });
   }
-  return createdQuestions;
+  return { createdQuestions, skippedDuplicates };
+}
+
+function buildUploadResultMessage(createdCount, skippedDuplicates, baseLabel) {
+  const skipped = Array.isArray(skippedDuplicates) ? skippedDuplicates.length : 0;
+  const parts = [];
+  if (createdCount > 0) {
+    parts.push(`${baseLabel}: ${createdCount}`);
+  } else {
+    parts.push('Новых вопросов нет');
+  }
+  if (skipped > 0) {
+    parts.push(`пропущено дублей: ${skipped}`);
+  }
+  if (createdCount > 0) {
+    parts.push('Нажмите «Готово», чтобы опубликовать.');
+  } else if (skipped > 0) {
+    parts.push('Такие вопросы уже есть в тесте — повторная загрузка удалена.');
+  }
+  return parts.join('. ');
 }
 
 async function handleTxtUpload(req, res, parseOptions) {
@@ -518,13 +558,15 @@ async function handleTxtUpload(req, res, parseOptions) {
     return;
   }
 
-  const createdQuestions = await saveParsedQuestions(testId, questions, {
+  const { createdQuestions, skippedDuplicates } = await saveParsedQuestions(testId, questions, {
     perQuestionTags: Boolean(parseOptions.requireTags || parseOptions.parseTags),
     asDraft: true
   });
   res.json({
-    message: `Подготовлено ${createdQuestions.length} вопросов (черновик). Нажмите «Готово», чтобы опубликовать.`,
-    questions: createdQuestions
+    message: buildUploadResultMessage(createdQuestions.length, skippedDuplicates, 'Подготовлено вопросов (черновик)'),
+    questions: createdQuestions,
+    skippedDuplicates,
+    skippedCount: skippedDuplicates.length
   });
 }
 
@@ -576,14 +618,16 @@ async function handleLinkedTxtUpload(req, res) {
     return;
   }
 
-  const createdQuestions = await saveParsedQuestions(testId, questions, {
+  const { createdQuestions, skippedDuplicates } = await saveParsedQuestions(testId, questions, {
     perQuestionTags: true,
     asDraft: true
   });
 
   res.json({
-    message: `Подготовлено ${createdQuestions.length} связанных USMLE вопросов (черновик). Нажмите «Готово», чтобы опубликовать.`,
-    questions: createdQuestions
+    message: buildUploadResultMessage(createdQuestions.length, skippedDuplicates, 'Подготовлено связанных USMLE вопросов (черновик)'),
+    questions: createdQuestions,
+    skippedDuplicates,
+    skippedCount: skippedDuplicates.length
   });
 }
 
@@ -644,16 +688,22 @@ async function handleMixedTxtUpload(req, res) {
     return;
   }
 
-  const createdQuestions = await saveParsedQuestions(testId, questions, {
+  const { createdQuestions, skippedDuplicates } = await saveParsedQuestions(testId, questions, {
     perQuestionTags: true,
     asDraft: true
   });
 
   res.json({
-    message: `Подготовлено ${createdQuestions.length} вопросов (связанных: ${stats.linked || 0}, одиночных: ${stats.singles || 0}). Нажмите «Готово», чтобы опубликовать.`,
+    message: buildUploadResultMessage(
+      createdQuestions.length,
+      skippedDuplicates,
+      `Подготовлено вопросов (связанных: ${stats.linked || 0}, одиночных: ${stats.singles || 0})`
+    ),
     linkedCount: stats.linked || 0,
     singlesCount: stats.singles || 0,
-    questions: createdQuestions
+    questions: createdQuestions,
+    skippedDuplicates,
+    skippedCount: skippedDuplicates.length
   });
 }
 
@@ -782,7 +832,7 @@ async function handleSaBlockTxtUpload(req, res) {
   // Замена старых вопросов блока — только при «Готово», не при загрузке черновика
   const replacePending = Boolean(replace);
 
-  const createdQuestions = await saveParsedQuestions(testId, parsed, {
+  const { createdQuestions, skippedDuplicates } = await saveParsedQuestions(testId, parsed, {
     perQuestionTags: false,
     saBlockIndex: blockIndex,
     asDraft: true
@@ -791,14 +841,20 @@ async function handleSaBlockTxtUpload(req, res) {
   const poolCount = await countQuestionsInSaBlock(Question, testId, blockIndex, perAttempt);
 
   res.json({
-    message: `Block #${blockIndex}: подготовлено ${createdQuestions.length} вопросов (черновик). Нажмите «Готово», чтобы опубликовать.`,
+    message: buildUploadResultMessage(
+      createdQuestions.length,
+      skippedDuplicates,
+      `Block #${blockIndex}: подготовлено вопросов (черновик)`
+    ),
     blockIndex,
     poolCount,
     questionsPerAttempt: perAttempt,
     questionsPerBlock: perAttempt,
     timerMinutes: SA_TIMER_MINUTES,
     replacePending,
-    questions: createdQuestions
+    questions: createdQuestions,
+    skippedDuplicates,
+    skippedCount: skippedDuplicates.length
   });
 }
 

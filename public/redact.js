@@ -459,7 +459,10 @@ async function saveQuestion(e) {
             if (filter && !filter.value) filter.value = String(testId);
             loadQuestions();
         } else {
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
+            if (response.status === 409 || data.duplicate) {
+                window.alert(data.error || 'Такой вопрос уже есть');
+            }
             showNotification(data.errors?.[0]?.msg || data.error || 'Ошибка сохранения', 'error');
         }
     } catch (error) {

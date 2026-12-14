@@ -259,6 +259,16 @@ router.post('/questions', editorAuth, [
       return res.status(400).json({ error: 'Должен быть хотя бы один правильный ответ' });
     }
 
+    const { findDuplicateQuestion } = require('../utils/questionDuplicates');
+    const duplicateId = await findDuplicateQuestion(Question, testId, text);
+    if (duplicateId) {
+      return res.status(409).json({
+        error: 'Такой вопрос уже есть',
+        duplicate: true,
+        existingQuestionId: duplicateId
+      });
+    }
+
     const question = await Question.create({
       text,
       testId,
@@ -328,6 +338,17 @@ router.put('/questions/:id', editorAuth, [
     const hasCorrectAnswer = answers.some(a => a.isCorrect);
     if (!hasCorrectAnswer) {
       return res.status(400).json({ error: 'Должен быть хотя бы один правильный ответ' });
+    }
+
+    const targetTestId = testId !== undefined && testId !== null ? testId : question.testId;
+    const { findDuplicateQuestion } = require('../utils/questionDuplicates');
+    const duplicateId = await findDuplicateQuestion(Question, targetTestId, text, { excludeId: question.id });
+    if (duplicateId) {
+      return res.status(409).json({
+        error: 'Такой вопрос уже есть',
+        duplicate: true,
+        existingQuestionId: duplicateId
+      });
     }
 
     question.text = text;
