@@ -826,9 +826,21 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                     </svg>
                 </div>
                 <h3 class="faceid-prompt-title">Привяжите Google-аккаунт</h3>
-                <p class="faceid-prompt-text">Теперь на stud.kg можно входить через Google. Привяжите тот же Google, что и ваш email <strong>${String(currentUser.email || '').replace(/</g, '')}</strong> — это займёт несколько секунд.</p>
-                <button type="button" class="faceid-enroll-btn faceid-prompt-btn google-prompt-btn" id="googlePromptLinkBtn">Привязать Google</button>
-                <div id="googlePromptFallback" hidden style="margin:0.75rem 0;display:flex;justify-content:center;"></div>
+                <p class="faceid-prompt-text" id="googlePromptText">Введите email вашего аккаунта — мы отправим 4-значный код для подтверждения, затем можно привязать Google.</p>
+                <div id="googlePromptStepEmail">
+                    <input type="email" id="googlePromptEmail" class="google-prompt-input" autocomplete="email" placeholder="email@example.com" inputmode="email">
+                    <button type="button" class="faceid-enroll-btn faceid-prompt-btn google-prompt-btn" id="googlePromptSendCodeBtn">Отправить код</button>
+                </div>
+                <div id="googlePromptStepCode" hidden>
+                    <p class="faceid-prompt-text" id="googlePromptCodeHint" style="margin-top:0;"></p>
+                    <input type="text" id="googlePromptCode" class="google-prompt-input" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••">
+                    <button type="button" class="faceid-enroll-btn faceid-prompt-btn google-prompt-btn" id="googlePromptVerifyBtn">Подтвердить код</button>
+                    <button type="button" class="faceid-prompt-later" id="googlePromptResendBtn">Отправить код ещё раз</button>
+                </div>
+                <div id="googlePromptStepGoogle" hidden>
+                    <button type="button" class="faceid-enroll-btn faceid-prompt-btn google-prompt-btn" id="googlePromptLinkBtn">Привязать Google</button>
+                    <div id="googlePromptFallback" hidden style="margin:0.75rem 0;display:flex;justify-content:center;"></div>
+                </div>
                 <p class="faceid-prompt-error" id="googlePromptStatus"></p>
                 <button type="button" class="faceid-prompt-later" id="googlePromptLaterBtn">Закрыть</button>
             </div>`;
@@ -836,16 +848,30 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
 
+        const stepEmail = root.querySelector('#googlePromptStepEmail');
+        const stepCode = root.querySelector('#googlePromptStepCode');
+        const stepGoogle = root.querySelector('#googlePromptStepGoogle');
+        const emailInput = root.querySelector('#googlePromptEmail');
+        const codeInput = root.querySelector('#googlePromptCode');
+        const sendBtn = root.querySelector('#googlePromptSendCodeBtn');
+        const verifyBtn = root.querySelector('#googlePromptVerifyBtn');
+        const resendBtn = root.querySelector('#googlePromptResendBtn');
         const linkBtn = root.querySelector('#googlePromptLinkBtn');
         const statusEl = root.querySelector('#googlePromptStatus');
         const laterBtn = root.querySelector('#googlePromptLaterBtn');
         const fallback = root.querySelector('#googlePromptFallback');
+        const codeHint = root.querySelector('#googlePromptCodeHint');
+        let emailProofToken = null;
+        let confirmedEmail = '';
+        let resendTimer = null;
+
         const authHeaders = () => ({
             'Authorization': `Bearer ${currentToken}`,
             'Content-Type': 'application/json'
         });
 
         function close() {
+            clearInterval(resendTimer);
             root.remove();
             document.body.style.overflow = prevOverflow;
         }
@@ -855,13 +881,100 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             close();
         });
 
+        function startResendCooldown(seconds) {
+            clearInterval(resendTimer);
+            let left = seconds || 60;
+            resendBtn.disabled = true;
+            resendBtn.textContent = `Отправить код ещё раз (${left} с)`;
+            resendTimer = setInterval(() => {
+                left -= 1;
+                if (left <= 0) {
+                    clearInterval(resendTimer);
+                    resendBtn.disabled = false;
+                    resendBtn.textContent = 'Отправить код ещё раз';
+                } else {
+                    resendBtn.textContent = `Отправить код ещё раз (${left} с)`;
+                }
+            }, 1000);
+        }
+
+        async function sendCode() {
+            statusEl.style.color = '';
+            statusEl.textContent = '';
+            const email = emailInput.value.trim();
+            const resp = await fetch(`${API_URL}/auth/google/link/send-code`, {
+                method: 'POST',
+                headers: authHeaders(),
+                body: JSON.stringify({ email })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.error || data.errors?.[0]?.msg || 'Не удалось отправить код');
+            confirmedEmail = data.email || email;
+            codeHint.textContent = `Код отправлен на ${confirmedEmail}`;
+            stepEmail.hidden = true;
+            stepCode.hidden = false;
+            stepGoogle.hidden = true;
+            codeInput.value = '';
+            codeInput.focus();
+            startResendCooldown(data.resendInSec || 60);
+        }
+
+        sendBtn.addEventListener('click', async () => {
+            sendBtn.disabled = true;
+            try {
+                await sendCode();
+            } catch (err) {
+                statusEl.textContent = err.message || 'Ошибка';
+            } finally {
+                sendBtn.disabled = false;
+            }
+        });
+
+        resendBtn.addEventListener('click', async () => {
+            resendBtn.disabled = true;
+            try {
+                await sendCode();
+            } catch (err) {
+                statusEl.textContent = err.message || 'Ошибка';
+                resendBtn.disabled = false;
+            }
+        });
+
+        verifyBtn.addEventListener('click', async () => {
+            verifyBtn.disabled = true;
+            statusEl.textContent = '';
+            try {
+                const resp = await fetch(`${API_URL}/auth/google/link/verify-code`, {
+                    method: 'POST',
+                    headers: authHeaders(),
+                    body: JSON.stringify({
+                        email: confirmedEmail || emailInput.value.trim(),
+                        code: codeInput.value.trim()
+                    })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(data.error || data.errors?.[0]?.msg || 'Неверный код');
+                emailProofToken = data.emailProofToken;
+                stepEmail.hidden = true;
+                stepCode.hidden = true;
+                stepGoogle.hidden = false;
+                root.querySelector('#googlePromptText').textContent =
+                    'Email подтверждён. Теперь войдите в Google с той же почтой и привяжите аккаунт.';
+            } catch (err) {
+                statusEl.textContent = err.message || 'Ошибка';
+            } finally {
+                verifyBtn.disabled = false;
+            }
+        });
+
         async function linkWithCredential(credential) {
             statusEl.style.color = '';
             statusEl.textContent = '';
+            if (!emailProofToken) throw new Error('Сначала подтвердите email кодом');
             const resp = await fetch(`${API_URL}/auth/google/link`, {
                 method: 'POST',
                 headers: authHeaders(),
-                body: JSON.stringify({ credential })
+                body: JSON.stringify({ credential, emailProofToken })
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.error || 'Не удалось привязать Google');
@@ -927,6 +1040,20 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 linkBtn.disabled = false;
             }
         });
+
+        emailInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                sendBtn.click();
+            }
+        });
+        codeInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                verifyBtn.click();
+            }
+        });
+        emailInput.focus();
     }
 
     async function fetchUser() {

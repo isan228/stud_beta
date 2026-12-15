@@ -175,10 +175,138 @@ async function verifyRegisterEmailCode(rawEmail, rawCode) {
   return { email, emailProofToken };
 }
 
+/**
+ * Код на почту перед привязкой Google к уже существующему аккаунту.
+ * Email должен совпадать с почтой пользователя (пользователь вводит её заново).
+ */
+async function sendGoogleLinkEmailCode(user, rawEmail) {
+  const email = normalizeEmail(rawEmail);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const err = new Error('Некорректный email');
+    err.status = 400;
+    throw err;
+  }
+
+  const accountEmail = normalizeEmail(user?.email);
+  if (!accountEmail || email !== accountEmail) {
+    const err = new Error('Введите email вашего аккаунта на stud.kg');
+    err.status = 400;
+    throw err;
+  }
+
+  const latest = await EmailVerification.findOne({
+    where: { email, purpose: 'google_link', consumedAt: null },
+    order: [['createdAt', 'DESC']]
+  });
+  if (latest && Date.now() - new Date(latest.createdAt).getTime() < RESEND_COOLDOWN_MS) {
+    const waitSec = Math.ceil(
+      (RESEND_COOLDOWN_MS - (Date.now() - new Date(latest.createdAt).getTime())) / 1000
+    );
+    const err = new Error(`Подождите ${waitSec} сек. перед повторной отправкой`);
+    err.status = 429;
+    throw err;
+  }
+
+  const code = generateCode();
+  const expiresAt = new Date(Date.now() + CODE_TTL_MS);
+  await EmailVerification.create({
+    email,
+    codeHash: hashCode(email, code),
+    purpose: 'google_link',
+    attempts: 0,
+    expiresAt
+  });
+
+  const { sendMail } = require('./mailbox');
+  const text =
+    `Ваш код для привязки Google на stud.kg: ${code}\n\n` +
+    `Код действует 15 минут. Если вы не привязывали Google — просто проигнорируйте письмо.`;
+
+  try {
+    await sendMail('noreply', {
+      to: email,
+      subject: `${code} — код привязки Google на stud.kg`,
+      text
+    });
+  } catch (mailErr) {
+    console.error('Ошибка отправки кода google_link:', mailErr);
+    const err = new Error(
+      mailErr.message || 'Не удалось отправить письмо. Проверьте почту или попробуйте позже.'
+    );
+    err.status = 503;
+    throw err;
+  }
+
+  return {
+    email,
+    expiresInSec: Math.floor(CODE_TTL_MS / 1000),
+    resendInSec: Math.floor(RESEND_COOLDOWN_MS / 1000)
+  };
+}
+
+async function verifyGoogleLinkEmailCode(user, rawEmail, rawCode) {
+  const email = normalizeEmail(rawEmail);
+  const accountEmail = normalizeEmail(user?.email);
+  if (!accountEmail || email !== accountEmail) {
+    const err = new Error('Введите email вашего аккаунта на stud.kg');
+    err.status = 400;
+    throw err;
+  }
+
+  const code = String(rawCode || '').trim();
+  if (!/^\d{4}$/.test(code)) {
+    const err = new Error('Введите 4-значный код');
+    err.status = 400;
+    throw err;
+  }
+
+  const row = await EmailVerification.findOne({
+    where: {
+      email,
+      purpose: 'google_link',
+      consumedAt: null,
+      expiresAt: { [Op.gt]: new Date() }
+    },
+    order: [['createdAt', 'DESC']]
+  });
+
+  if (!row) {
+    const err = new Error('Код истёк или не найден. Запросите новый');
+    err.status = 400;
+    throw err;
+  }
+
+  if (row.attempts >= MAX_ATTEMPTS) {
+    const err = new Error('Слишком много попыток. Запросите новый код');
+    err.status = 429;
+    throw err;
+  }
+
+  row.attempts += 1;
+  const ok = row.codeHash === hashCode(email, code);
+  if (!ok) {
+    await row.save();
+    const left = MAX_ATTEMPTS - row.attempts;
+    const err = new Error(
+      left > 0 ? `Неверный код. Осталось попыток: ${left}` : 'Слишком много попыток. Запросите новый код'
+    );
+    err.status = 400;
+    throw err;
+  }
+
+  row.consumedAt = new Date();
+  await row.save();
+
+  const emailProofToken = signEmailProof({ email, source: 'google_link' });
+  return { email, emailProofToken };
+}
+
 module.exports = {
   normalizeEmail,
   signEmailProof,
   verifyEmailProof,
   sendRegisterEmailCode,
-  verifyRegisterEmailCode
+  verifyRegisterEmailCode,
+  sendGoogleLinkEmailCode,
+  verifyGoogleLinkEmailCode
 };

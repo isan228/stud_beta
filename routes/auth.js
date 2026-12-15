@@ -210,11 +210,59 @@ router.post('/google', [
   }
 });
 
+/** Отправить 4-значный код на почту перед привязкой Google */
+router.post('/google/link/send-code', [
+  body('email').isEmail().withMessage('Некорректный email')
+], require('../middleware/auth'), async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    const { sendGoogleLinkEmailCode } = require('../utils/emailVerification');
+    const result = await sendGoogleLinkEmailCode(req.user, req.body.email);
+    res.json({
+      message: 'Код отправлен на почту',
+      email: result.email,
+      expiresInSec: result.expiresInSec,
+      resendInSec: result.resendInSec
+    });
+  } catch (error) {
+    console.error('Ошибка google/link/send-code:', error);
+    res.status(error.status || 500).json({ error: error.message || 'Ошибка сервера' });
+  }
+});
+
+/** Подтвердить код и получить emailProofToken для привязки Google */
+router.post('/google/link/verify-code', [
+  body('email').isEmail().withMessage('Некорректный email'),
+  body('code').trim().isLength({ min: 4, max: 4 }).withMessage('Введите 4-значный код')
+], require('../middleware/auth'), async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    const { verifyGoogleLinkEmailCode } = require('../utils/emailVerification');
+    const result = await verifyGoogleLinkEmailCode(req.user, req.body.email, req.body.code);
+    res.json({
+      message: 'Email подтверждён',
+      email: result.email,
+      emailProofToken: result.emailProofToken
+    });
+  } catch (error) {
+    console.error('Ошибка google/link/verify-code:', error);
+    res.status(error.status || 500).json({ error: error.message || 'Ошибка сервера' });
+  }
+});
+
 /**
- * Привязка Google к уже авторизованному аккаунту (тот же email).
+ * Привязка Google к уже авторизованному аккаунту.
+ * Требует предварительное подтверждение email 4-значным кодом (emailProofToken).
  */
 router.post('/google/link', [
-  body('credential').notEmpty().withMessage('Google credential обязателен')
+  body('credential').notEmpty().withMessage('Google credential обязателен'),
+  body('emailProofToken').notEmpty().withMessage('Сначала подтвердите email кодом')
 ], require('../middleware/auth'), async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -223,15 +271,25 @@ router.post('/google/link', [
     }
 
     const { verifyGoogleIdToken, getGoogleClientId } = require('../utils/googleAuth');
+    const { verifyEmailProof } = require('../utils/emailVerification');
     if (!(await getGoogleClientId())) {
       return res.status(503).json({ error: 'Вход через Google не настроен' });
     }
 
-    const profile = await verifyGoogleIdToken(req.body.credential);
     const user = await User.findByPk(req.user.id);
     if (!user) {
       return res.status(401).json({ error: 'Пользователь не найден' });
     }
+
+    const proof = verifyEmailProof(req.body.emailProofToken, user.email);
+    if (!proof.ok) {
+      return res.status(400).json({ error: proof.error || 'Подтвердите email кодом' });
+    }
+    if (proof.source !== 'google_link') {
+      return res.status(400).json({ error: 'Подтвердите email кодом для привязки Google' });
+    }
+
+    const profile = await verifyGoogleIdToken(req.body.credential);
 
     if (user.googleId && user.googleId === profile.googleId) {
       return res.json({ message: 'Google уже привязан', googleLinked: true });
