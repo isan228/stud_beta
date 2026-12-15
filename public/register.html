@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=20261215a">
+    <link rel="stylesheet" href="styles.css?v=20261215g">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap"></noscript>
     <style>
@@ -794,7 +794,16 @@
                 <div class="auth-section active" id="reg-step-1">
 
                     <div id="regGoogleWrap" style="margin-bottom:1rem;display:none;">
-                        <div id="regGoogleBtn" style="display:flex;justify-content:center;"></div>
+                        <button type="button" class="google-login-btn" id="regGoogleCustomBtn">
+                            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                                <path fill="#EA4335" d="M12 10.2v3.6h5.1c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.9-4.1 2.9-7 0-.7-.1-1.3-.2-1.9H12z"/>
+                                <path fill="#34A853" d="M5.3 14.3 4.4 15l-2.5 2C3.5 20.5 7.5 23 12 23c2.7 0 5-.9 6.7-2.4l-3.1-2.4c-.9.6-2.1 1-3.6 1-2.8 0-5.1-1.9-6-4.4z"/>
+                                <path fill="#4A90E2" d="M3 7.1C2.4 8.3 2 9.6 2 11s.4 2.7 1 3.9l3.3-2.6c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9L3 7.1z"/>
+                                <path fill="#FBBC05" d="M12 4.8c1.5 0 2.8.5 3.8 1.5l2.8-2.8C16.9 1.8 14.7 1 12 1 7.5 1 3.5 3.5 1.9 7.1l3.3 2.6C6.9 7.2 9.2 4.8 12 4.8z"/>
+                            </svg>
+                            Продолжить с Google
+                        </button>
+                        <div id="regGoogleFallback" hidden style="margin:0.5rem 0;display:flex;justify-content:center;"></div>
                         <div class="faceid-divider" style="margin:1rem 0;">или заполните вручную</div>
                     </div>
 
@@ -1257,14 +1266,42 @@
             window.google.accounts.id.initialize({
                 client_id: cfg.clientId,
                 callback: handleGoogleCredential,
-                ux_mode: 'popup'
+                ux_mode: 'popup',
+                auto_select: false,
+                cancel_on_tap_outside: true
             });
-            window.google.accounts.id.renderButton(document.getElementById('regGoogleBtn'), {
-                theme: 'outline',
-                size: 'large',
-                width: 320,
-                text: 'continue_with',
-                locale: 'ru'
+            const customBtn = document.getElementById('regGoogleCustomBtn');
+            const fallback = document.getElementById('regGoogleFallback');
+            function showRegGoogleFallback() {
+                if (!fallback) return;
+                if (fallback.dataset.rendered !== '1') {
+                    window.google.accounts.id.renderButton(fallback, {
+                        theme: 'outline',
+                        size: 'large',
+                        width: Math.min(320, wrap.clientWidth || 320),
+                        text: 'continue_with',
+                        locale: 'ru',
+                        shape: 'rectangular'
+                    });
+                    fallback.dataset.rendered = '1';
+                }
+                fallback.hidden = false;
+                fallback.style.display = 'flex';
+            }
+            customBtn?.addEventListener('click', () => {
+                try {
+                    window.google.accounts.id.prompt((notification) => {
+                        if (
+                            notification.isNotDisplayed()
+                            || notification.isSkippedMoment()
+                            || notification.isDismissedMoment()
+                        ) {
+                            showRegGoogleFallback();
+                        }
+                    });
+                } catch (_) {
+                    showRegGoogleFallback();
+                }
             });
         } catch (e) {
             console.warn('Google Sign-In недоступен', e);

@@ -4415,6 +4415,7 @@ function setupAdminEventListeners() {
     document.querySelectorAll('[data-login-method]').forEach((input) => {
         input.addEventListener('change', syncLoginMethodsForm);
     });
+    document.getElementById('googleClientIdInput')?.addEventListener('input', syncLoginMethodsForm);
 
     const resetPasswordForm = document.getElementById('resetPasswordForm');
     if (resetPasswordForm) {
@@ -4567,11 +4568,16 @@ function syncLoginMethodsForm() {
         errorEl.hidden = !noneLeft;
         errorEl.textContent = noneLeft ? 'Оставьте включённым хотя бы один способ входа' : '';
     }
-    const dirty = !!savedLoginMethods && Object.keys(methods).some((key) => methods[key] !== savedLoginMethods[key]);
+    const googleNow = document.getElementById('googleClientIdInput')?.value?.trim() || '';
+    const googleDirty = googleNow !== (savedGoogleClientId || '');
+    const dirty = (!!savedLoginMethods && Object.keys(methods).some((key) => methods[key] !== savedLoginMethods[key]))
+        || googleDirty;
     const dirtyEl = document.getElementById('loginMethodsDirty');
     if (dirtyEl) dirtyEl.hidden = !dirty || noneLeft;
     if (saveBtn) saveBtn.disabled = noneLeft || !dirty;
 }
+
+let savedGoogleClientId = '';
 
 async function loadLoginMethodsSettings() {
     try {
@@ -4586,6 +4592,21 @@ async function loadLoginMethodsSettings() {
         });
         const tgWarn = document.getElementById('loginMethodTelegramWarn');
         if (tgWarn) tgWarn.hidden = !!data.telegramBotConfigured;
+        const googleInput = document.getElementById('googleClientIdInput');
+        const googleEnvHint = document.getElementById('googleClientIdEnvHint');
+        savedGoogleClientId = data.googleClientId || '';
+        if (googleInput) {
+            googleInput.value = savedGoogleClientId;
+            googleInput.readOnly = !!data.googleClientIdFromEnv;
+        }
+        if (googleEnvHint) {
+            if (data.googleClientIdFromEnv) {
+                googleEnvHint.style.display = 'block';
+                googleEnvHint.textContent = 'Client ID задан в .env на сервере — правка здесь отключена.';
+            } else {
+                googleEnvHint.style.display = 'none';
+            }
+        }
         savedLoginMethods = readLoginMethodsForm();
         syncLoginMethodsForm();
     } catch (error) {
@@ -4601,6 +4622,7 @@ async function saveLoginMethodsSettings() {
     }
     const saveBtn = document.getElementById('saveLoginMethodsBtn');
     if (saveBtn) saveBtn.disabled = true;
+    const googleClientId = document.getElementById('googleClientIdInput')?.value?.trim() || '';
     try {
         const response = await fetch(`${ADMIN_API_URL}/settings/login-methods`, {
             method: 'PUT',
@@ -4608,12 +4630,18 @@ async function saveLoginMethodsSettings() {
                 'Authorization': `Bearer ${currentAdminToken}`,
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ methods })
+            body: JSON.stringify({ methods, googleClientId })
         });
         const result = await response.json().catch(() => ({}));
         if (response.ok) {
             savedLoginMethods = { ...methods, ...(result.methods || {}) };
-            showNotification(result.message || 'Сохранено', 'success');
+            savedGoogleClientId = result.googleClientId != null ? result.googleClientId : googleClientId;
+            showNotification(
+                savedGoogleClientId
+                    ? 'Сохранено. Кнопка «Войти через Google» появится на /login'
+                    : (result.message || 'Сохранено'),
+                'success'
+            );
         } else {
             showNotification(result.error || 'Ошибка сохранения', 'error');
         }

@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=20261215a">
+    <link rel="stylesheet" href="styles.css?v=20261215g">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap"></noscript>
     <style>
@@ -511,9 +511,16 @@
             <p class="auth-form-subtitle" id="loginSubtitle">Войдите по лицу или по паролю</p>
             <p class="auth-form-subtitle" id="noLoginMethods" hidden>Вход по лицу недоступен в этом браузере. Откройте сайт в Chrome или Safari с доступом к камере.</p>
 
-            <div id="loginGoogleWrap" style="margin-bottom:1rem;display:none;">
-                <div id="loginGoogleBtn" style="display:flex;justify-content:center;"></div>
-            </div>
+            <button type="button" class="google-login-btn" id="googleLoginBtn" hidden>
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                    <path fill="#EA4335" d="M12 10.2v3.6h5.1c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.9-4.1 2.9-7 0-.7-.1-1.3-.2-1.9H12z"/>
+                    <path fill="#34A853" d="M5.3 14.3 4.4 15l-2.5 2C3.5 20.5 7.5 23 12 23c2.7 0 5-.9 6.7-2.4l-3.1-2.4c-.9.6-2.1 1-3.6 1-2.8 0-5.1-1.9-6-4.4z"/>
+                    <path fill="#4A90E2" d="M3 7.1C2.4 8.3 2 9.6 2 11s.4 2.7 1 3.9l3.3-2.6c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9L3 7.1z"/>
+                    <path fill="#FBBC05" d="M12 4.8c1.5 0 2.8.5 3.8 1.5l2.8-2.8C16.9 1.8 14.7 1 12 1 7.5 1 3.5 3.5 1.9 7.1l3.3 2.6C6.9 7.2 9.2 4.8 12 4.8z"/>
+                </svg>
+                Войти через Google
+            </button>
+            <div id="loginGoogleFallback" hidden style="margin:0.5rem 0;display:flex;justify-content:center;"></div>
 
             <button type="button" class="faceid-login-btn" id="faceLoginBtn">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5c1.4 1 3.6 1 5 0"/></svg>
@@ -597,19 +604,26 @@
 <script defer src="app.js?v=20261215a"></script>
 <script src="face-id.js"></script>
 <script>
-    const loginLayout = { password: true, face: false, telegram: false, telegramOpen: false };
+    const loginLayout = { password: true, face: false, telegram: false, telegramOpen: false, google: false };
 
     function renderLoginLayout() {
         const s = loginLayout;
+        const googleBtn = document.getElementById('googleLoginBtn');
+        if (googleBtn) googleBtn.hidden = !s.google || s.telegramOpen;
+        const googleFallback = document.getElementById('loginGoogleFallback');
+        if (googleFallback && (!s.google || s.telegramOpen)) {
+            googleFallback.hidden = true;
+        }
         document.getElementById('faceLoginBtn').style.display = s.face ? '' : 'none';
         document.getElementById('tgLoginBtn').hidden = !s.telegram || s.telegramOpen;
         document.getElementById('tgLoginForm').hidden = !s.telegramOpen;
         document.getElementById('loginForm').hidden = s.telegramOpen;
         document.getElementById('passwordFields').hidden = !s.password;
         document.getElementById('passwordDivider').style.display =
-            !s.telegramOpen && s.password && (s.face || s.telegram) ? '' : 'none';
+            !s.telegramOpen && s.password && (s.face || s.telegram || s.google) ? '' : 'none';
 
         const ways = [];
+        if (s.google) ways.push('через Google');
         if (s.face) ways.push('по лицу');
         if (s.telegram) ways.push('по коду из Telegram');
         if (s.password) ways.push('по паролю');
@@ -770,8 +784,6 @@
 
         if (methods.google && methods.googleClientId) {
             try {
-                const wrap = document.getElementById('loginGoogleWrap');
-                if (wrap) wrap.style.display = '';
                 await new Promise((resolve, reject) => {
                     if (window.google?.accounts?.id) return resolve();
                     const s = document.createElement('script');
@@ -781,49 +793,90 @@
                     s.onerror = reject;
                     document.head.appendChild(s);
                 });
+
+                async function handleGoogleCredential(response) {
+                    try {
+                        const res = await fetch('/api/auth/google', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ credential: response.credential })
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (!res.ok) {
+                            showNotification(data.error || 'Ошибка входа через Google', 'error');
+                            return;
+                        }
+                        if (data.token) {
+                            localStorage.setItem('token', data.token);
+                            showNotification('Вход выполнен успешно!', 'success');
+                            const next = new URLSearchParams(window.location.search).get('next');
+                            window.location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+                            return;
+                        }
+                        if (data.needsRegistration) {
+                            showNotification('Аккаунта ещё нет — завершите регистрацию', 'info');
+                            sessionStorage.setItem('googleReg', JSON.stringify({
+                                email: data.email,
+                                emailProofToken: data.emailProofToken,
+                                googleId: data.googleId,
+                                suggestedUsername: data.suggestedUsername
+                            }));
+                            window.location.href = '/register';
+                        }
+                    } catch (_) {
+                        showNotification('Ошибка соединения с Google', 'error');
+                    }
+                }
+
                 window.google.accounts.id.initialize({
                     client_id: methods.googleClientId,
-                    callback: async (response) => {
-                        try {
-                            const res = await fetch('/api/auth/google', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ credential: response.credential })
-                            });
-                            const data = await res.json().catch(() => ({}));
-                            if (!res.ok) {
-                                showNotification(data.error || 'Ошибка входа через Google', 'error');
-                                return;
-                            }
-                            if (data.token) {
-                                localStorage.setItem('token', data.token);
-                                showNotification('Вход выполнен успешно!', 'success');
-                                const next = new URLSearchParams(window.location.search).get('next');
-                                window.location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
-                                return;
-                            }
-                            if (data.needsRegistration) {
-                                showNotification('Аккаунта ещё нет — завершите регистрацию', 'info');
-                                sessionStorage.setItem('googleReg', JSON.stringify({
-                                    email: data.email,
-                                    emailProofToken: data.emailProofToken,
-                                    googleId: data.googleId,
-                                    suggestedUsername: data.suggestedUsername
-                                }));
-                                window.location.href = '/register';
-                            }
-                        } catch (_) {
-                            showNotification('Ошибка соединения с Google', 'error');
-                        }
-                    },
-                    ux_mode: 'popup'
+                    callback: handleGoogleCredential,
+                    ux_mode: 'popup',
+                    auto_select: false,
+                    cancel_on_tap_outside: true
                 });
-                window.google.accounts.id.renderButton(document.getElementById('loginGoogleBtn'), {
-                    theme: 'outline',
-                    size: 'large',
-                    width: 320,
-                    text: 'signin_with',
-                    locale: 'ru'
+
+                loginLayout.google = true;
+                renderLoginLayout();
+
+                const googleBtn = document.getElementById('googleLoginBtn');
+                const fallback = document.getElementById('loginGoogleFallback');
+
+                function showGoogleFallbackButton() {
+                    if (!fallback || fallback.dataset.rendered === '1') {
+                        if (fallback) {
+                            fallback.hidden = false;
+                            fallback.style.display = 'flex';
+                        }
+                        return;
+                    }
+                    fallback.hidden = false;
+                    fallback.style.display = 'flex';
+                    window.google.accounts.id.renderButton(fallback, {
+                        theme: 'outline',
+                        size: 'large',
+                        width: Math.min(320, fallback.parentElement?.clientWidth || 320),
+                        text: 'signin_with',
+                        locale: 'ru',
+                        shape: 'rectangular'
+                    });
+                    fallback.dataset.rendered = '1';
+                }
+
+                googleBtn?.addEventListener('click', () => {
+                    try {
+                        window.google.accounts.id.prompt((notification) => {
+                            if (
+                                notification.isNotDisplayed()
+                                || notification.isSkippedMoment()
+                                || notification.isDismissedMoment()
+                            ) {
+                                showGoogleFallbackButton();
+                            }
+                        });
+                    } catch (_) {
+                        showGoogleFallbackButton();
+                    }
                 });
             } catch (e) {
                 console.warn('Google Sign-In недоступен', e);

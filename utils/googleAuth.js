@@ -1,19 +1,57 @@
 const { OAuth2Client } = require('google-auth-library');
 
-function getGoogleClientId() {
+const SETTING_KEY = 'googleClientId';
+let cachedId = null;
+let cachedAt = 0;
+const CACHE_MS = 30 * 1000;
+
+function getGoogleClientIdFromEnv() {
   return String(process.env.GOOGLE_CLIENT_ID || '').trim();
 }
 
-function isGoogleAuthEnabled() {
-  return !!getGoogleClientId();
+async function getGoogleClientId() {
+  const fromEnv = getGoogleClientIdFromEnv();
+  if (fromEnv) return fromEnv;
+  if (cachedId != null && Date.now() - cachedAt < CACHE_MS) return cachedId;
+  try {
+    const { Setting } = require('../models');
+    const row = await Setting.findOne({ where: { key: SETTING_KEY } });
+    cachedId = String(row?.value || '').trim();
+    cachedAt = Date.now();
+    return cachedId;
+  } catch {
+    return '';
+  }
+}
+
+function invalidateGoogleClientIdCache() {
+  cachedId = null;
+  cachedAt = 0;
+}
+
+async function saveGoogleClientId(clientId) {
+  const { Setting } = require('../models');
+  const value = String(clientId || '').trim();
+  const row = await Setting.findOne({ where: { key: SETTING_KEY } });
+  if (row) {
+    row.value = value;
+    await row.save();
+  } else {
+    await Setting.create({ key: SETTING_KEY, value });
+  }
+  invalidateGoogleClientIdCache();
+  return value;
+}
+
+async function isGoogleAuthEnabled() {
+  return !!(await getGoogleClientId());
 }
 
 /**
  * Проверка Google ID token (GIS credential).
- * @returns {Promise<{ googleId: string, email: string, emailVerified: boolean, name: string|null, picture: string|null }>}
  */
 async function verifyGoogleIdToken(idToken) {
-  const clientId = getGoogleClientId();
+  const clientId = await getGoogleClientId();
   if (!clientId) {
     const err = new Error('Вход через Google не настроен');
     err.status = 503;
@@ -63,7 +101,11 @@ async function verifyGoogleIdToken(idToken) {
 }
 
 module.exports = {
+  SETTING_KEY,
+  getGoogleClientIdFromEnv,
   getGoogleClientId,
+  saveGoogleClientId,
+  invalidateGoogleClientIdCache,
   isGoogleAuthEnabled,
   verifyGoogleIdToken
 };

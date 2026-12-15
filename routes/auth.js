@@ -60,13 +60,15 @@ function getClientIp(req) {
 async function getPublicLoginMethods() {
   const methods = await getLoginMethods();
   const { isGoogleAuthEnabled, getGoogleClientId } = require('../utils/googleAuth');
+  const googleClientId = await getGoogleClientId();
+  const googleOn = !!googleClientId && (await isGoogleAuthEnabled());
   return {
     password: methods.password,
     face: methods.face,
     faceStepUp: methods.faceStepUp,
     telegram: methods.telegram && telegramBot.isEnabled(),
-    google: isGoogleAuthEnabled(),
-    googleClientId: isGoogleAuthEnabled() ? getGoogleClientId() : null
+    google: googleOn,
+    googleClientId: googleOn ? googleClientId : null
   };
 }
 
@@ -96,10 +98,11 @@ router.get('/login-methods', async (req, res) => {
 
 router.get('/google/config', async (req, res) => {
   try {
-    const { isGoogleAuthEnabled, getGoogleClientId } = require('../utils/googleAuth');
+    const { getGoogleClientId } = require('../utils/googleAuth');
+    const clientId = await getGoogleClientId();
     res.json({
-      enabled: isGoogleAuthEnabled(),
-      clientId: isGoogleAuthEnabled() ? getGoogleClientId() : null
+      enabled: !!clientId,
+      clientId: clientId || null
     });
   } catch (error) {
     res.json({ enabled: false, clientId: null });

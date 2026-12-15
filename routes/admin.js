@@ -4733,7 +4733,14 @@ router.put('/settings/docs', adminAuth, requireFullAdmin, [
 router.get('/settings/login-methods', adminAuth, requireFullAdmin, async (req, res) => {
   try {
     const methods = await getLoginMethods();
-    res.json({ methods, telegramBotConfigured: telegramBot.isEnabled() });
+    const { getGoogleClientId, getGoogleClientIdFromEnv } = require('../utils/googleAuth');
+    const googleClientId = await getGoogleClientId();
+    res.json({
+      methods,
+      telegramBotConfigured: telegramBot.isEnabled(),
+      googleClientId,
+      googleClientIdFromEnv: !!getGoogleClientIdFromEnv()
+    });
   } catch (error) {
     console.error('Ошибка получения способов входа:', error);
     res.status(500).json({ error: 'Ошибка сервера' });
@@ -4744,7 +4751,23 @@ router.put('/settings/login-methods', adminAuth, requireFullAdmin, async (req, r
   try {
     const result = await saveLoginMethods(req.body?.methods);
     if (!result.ok) return res.status(400).json({ error: result.error });
-    res.json({ message: 'Способы входа сохранены', methods: result.methods });
+
+    let googleClientId = null;
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, 'googleClientId')) {
+      const { saveGoogleClientId, getGoogleClientIdFromEnv } = require('../utils/googleAuth');
+      if (getGoogleClientIdFromEnv()) {
+        // Env имеет приоритет — в БД не перезаписываем отображаемый ID
+        googleClientId = getGoogleClientIdFromEnv();
+      } else {
+        googleClientId = await saveGoogleClientId(req.body.googleClientId);
+      }
+    }
+
+    res.json({
+      message: 'Способы входа сохранены',
+      methods: result.methods,
+      googleClientId
+    });
   } catch (error) {
     console.error('Ошибка сохранения способов входа:', error);
     res.status(500).json({ error: 'Ошибка сервера' });
