@@ -271,7 +271,7 @@ router.post('/google/link', [
     }
 
     const { verifyGoogleIdToken, getGoogleClientId } = require('../utils/googleAuth');
-    const { verifyEmailProof } = require('../utils/emailVerification');
+    const { verifyEmailProof, normalizeEmail } = require('../utils/emailVerification');
     if (!(await getGoogleClientId())) {
       return res.status(503).json({ error: 'Вход через Google не настроен' });
     }
@@ -281,7 +281,8 @@ router.post('/google/link', [
       return res.status(401).json({ error: 'Пользователь не найден' });
     }
 
-    const proof = verifyEmailProof(req.body.emailProofToken, user.email);
+    // Не сверяем с текущим email аккаунта — почта будет перезаписана на Google
+    const proof = verifyEmailProof(req.body.emailProofToken);
     if (!proof.ok) {
       return res.status(400).json({ error: proof.error || 'Подтвердите email кодом' });
     }
@@ -292,31 +293,54 @@ router.post('/google/link', [
     const profile = await verifyGoogleIdToken(req.body.credential);
 
     if (user.googleId && user.googleId === profile.googleId) {
-      return res.json({ message: 'Google уже привязан', googleLinked: true });
-    }
-
-    const userEmail = String(user.email || '').trim().toLowerCase();
-    if (userEmail !== profile.email) {
-      return res.status(400).json({
-        error: `Этот Google-аккаунт привязан к другому email (${profile.email}). Войдите в Google с почтой ${user.email}.`
+      if (normalizeEmail(user.email) !== profile.email) {
+        user.email = profile.email;
+        user.emailVerified = true;
+        await user.save();
+      }
+      return res.json({
+        message: 'Google уже привязан',
+        googleLinked: true,
+        email: user.email
       });
     }
 
-    const taken = await User.findOne({
+    if (profile.email !== proof.email) {
+      return res.status(400).json({
+        error: `Войдите в Google с почтой ${proof.email} (той, что подтвердили кодом). Сейчас выбран аккаунт ${profile.email}.`
+      });
+    }
+
+    const takenGoogle = await User.findOne({
       where: {
         googleId: profile.googleId,
         id: { [Op.ne]: user.id }
       }
     });
-    if (taken) {
+    if (takenGoogle) {
       return res.status(409).json({ error: 'Этот Google-аккаунт уже привязан к другому пользователю' });
     }
 
+    const takenEmail = await User.findOne({
+      where: {
+        email: { [Op.iLike]: profile.email },
+        id: { [Op.ne]: user.id }
+      }
+    });
+    if (takenEmail) {
+      return res.status(409).json({ error: 'Эта почта Google уже используется другим аккаунтом stud.kg' });
+    }
+
     user.googleId = profile.googleId;
+    user.email = profile.email;
     user.emailVerified = true;
     await user.save();
 
-    res.json({ message: 'Google привязан', googleLinked: true });
+    res.json({
+      message: 'Google привязан',
+      googleLinked: true,
+      email: user.email
+    });
   } catch (error) {
     console.error('Ошибка google/link:', error);
     res.status(error.status || 500).json({ error: error.message || 'Ошибка сервера' });

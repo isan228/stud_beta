@@ -18,7 +18,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Профиль - stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261215h">
+    <link rel="stylesheet" href="styles.css?v=20261215i">
     <link rel="stylesheet" href="schedule.css?v=20261214d">
 </head>
 
@@ -265,8 +265,8 @@
                         <p class="section-description" id="googleStatusText">Загрузка…</p>
                         <div id="googleLinkFlow" hidden>
                             <div class="form-group" id="googleProfileStepEmail">
-                                <label for="googleProfileEmail">Email аккаунта</label>
-                                <input type="email" id="googleProfileEmail" autocomplete="email" placeholder="email@example.com">
+                                <label for="googleProfileEmail">Email Google (станет основным в кабинете)</label>
+                                <input type="email" id="googleProfileEmail" autocomplete="email" placeholder="you@gmail.com">
                                 <button type="button" class="btn btn-primary" id="googleProfileSendCodeBtn" style="margin-top:0.5rem;">Отправить код</button>
                             </div>
                             <div class="form-group" id="googleProfileStepCode" hidden>
@@ -465,7 +465,7 @@
     </footer>
 
     <div id="notification" class="notification"></div>
-    <script defer src="app.js?v=20261215h"></script>
+    <script defer src="app.js?v=20261215i"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             initTheme();
@@ -576,7 +576,7 @@
                 return;
             }
 
-            statusText.textContent = 'Введите email аккаунта, подтвердите 4-значным кодом из письма, затем привяжите Google.';
+            statusText.textContent = 'Введите email Google, подтвердите кодом из письма, затем привяжите. Эта почта заменит email в личном кабинете.';
             flow.hidden = false;
             stepEmail.hidden = false;
             stepCode.hidden = true;
@@ -664,7 +664,7 @@
                     stepEmail.hidden = true;
                     stepCode.hidden = true;
                     stepGoogle.hidden = false;
-                    statusText.textContent = 'Email подтверждён. Войдите в Google с той же почтой и нажмите «Привязать Google».';
+                    statusText.textContent = 'Email подтверждён. Войдите в Google с этой же почтой — она станет основной в кабинете.';
                     showNotification('Email подтверждён', 'success');
                 } catch (err) {
                     showNotification(err.message, 'error');
@@ -696,10 +696,23 @@
                 if (!resp.ok) throw new Error(data.error || 'Не удалось привязать');
                 currentUser.googleLinked = true;
                 currentUser.googleLinkPrompt = false;
-                statusText.textContent = 'Google привязан. Можно входить кнопкой «Войти через Google» на странице входа.';
+                if (data.email) currentUser.email = data.email;
+                statusText.textContent = data.email
+                    ? `Google привязан. Email в кабинете обновлён: ${data.email}`
+                    : 'Google привязан. Можно входить кнопкой «Войти через Google» на странице входа.';
                 flow.hidden = true;
                 if (hint) hint.hidden = true;
-                showNotification('Google привязан', 'success');
+                const emailEl = document.getElementById('userEmail');
+                if (emailEl && data.email) emailEl.textContent = data.email;
+                const heroLine = document.getElementById('profileHeroLine');
+                if (heroLine && data.email && currentUser) {
+                    const uniLabel = currentUser.University?.shortName || currentUser.University?.name;
+                    heroLine.textContent = [data.email, uniLabel].filter(Boolean).join(' · ');
+                }
+                showNotification(
+                    data.email ? `Google привязан. Email: ${data.email}` : 'Google привязан',
+                    'success'
+                );
             }
 
             linkBtn.addEventListener('click', async () => {

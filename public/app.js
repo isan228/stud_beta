@@ -826,9 +826,9 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                     </svg>
                 </div>
                 <h3 class="faceid-prompt-title">Привяжите Google-аккаунт</h3>
-                <p class="faceid-prompt-text" id="googlePromptText">Введите email вашего аккаунта — мы отправим 4-значный код для подтверждения, затем можно привязать Google.</p>
+                <p class="faceid-prompt-text" id="googlePromptText">Введите email Google, который хотите привязать. Мы отправим 4-значный код — после привязки эта почта станет основной в личном кабинете.</p>
                 <div id="googlePromptStepEmail">
-                    <input type="email" id="googlePromptEmail" class="google-prompt-input" autocomplete="email" placeholder="email@example.com" inputmode="email">
+                    <input type="email" id="googlePromptEmail" class="google-prompt-input" autocomplete="email" placeholder="you@gmail.com" inputmode="email">
                     <button type="button" class="faceid-enroll-btn faceid-prompt-btn google-prompt-btn" id="googlePromptSendCodeBtn">Отправить код</button>
                 </div>
                 <div id="googlePromptStepCode" hidden>
@@ -959,7 +959,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 stepCode.hidden = true;
                 stepGoogle.hidden = false;
                 root.querySelector('#googlePromptText').textContent =
-                    'Email подтверждён. Теперь войдите в Google с той же почтой и привяжите аккаунт.';
+                    'Email подтверждён. Войдите в Google с этой же почтой — она заменит email в личном кабинете.';
             } catch (err) {
                 statusEl.textContent = err.message || 'Ошибка';
             } finally {
@@ -980,8 +980,14 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             if (!resp.ok) throw new Error(data.error || 'Не удалось привязать Google');
             currentUser.googleLinked = true;
             currentUser.googleLinkPrompt = false;
+            if (data.email) currentUser.email = data.email;
             close();
-            showNotification('Google привязан. Теперь можно входить через Google.', 'success');
+            showNotification(
+                data.email
+                    ? `Google привязан. Email в кабинете: ${data.email}`
+                    : 'Google привязан. Теперь можно входить через Google.',
+                'success'
+            );
         }
 
         function showOfficialButton() {

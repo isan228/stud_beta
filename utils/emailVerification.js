@@ -176,8 +176,8 @@ async function verifyRegisterEmailCode(rawEmail, rawCode) {
 }
 
 /**
- * Код на почту перед привязкой Google к уже существующему аккаунту.
- * Email должен совпадать с почтой пользователя (пользователь вводит её заново).
+ * Код на любую почту перед привязкой Google.
+ * После привязки email аккаунта будет перезаписан на эту (Google) почту.
  */
 async function sendGoogleLinkEmailCode(user, rawEmail) {
   const email = normalizeEmail(rawEmail);
@@ -187,9 +187,15 @@ async function sendGoogleLinkEmailCode(user, rawEmail) {
     throw err;
   }
 
-  const accountEmail = normalizeEmail(user?.email);
-  if (!accountEmail || email !== accountEmail) {
-    const err = new Error('Введите email вашего аккаунта на stud.kg');
+  const takenByOther = await User.findOne({
+    where: {
+      email: { [Op.iLike]: email },
+      id: { [Op.ne]: user.id }
+    },
+    attributes: ['id']
+  });
+  if (takenByOther) {
+    const err = new Error('Эта почта уже занята другим аккаунтом stud.kg');
     err.status = 400;
     throw err;
   }
@@ -220,6 +226,7 @@ async function sendGoogleLinkEmailCode(user, rawEmail) {
   const { sendMail } = require('./mailbox');
   const text =
     `Ваш код для привязки Google на stud.kg: ${code}\n\n` +
+    `После привязки email аккаунта станет ${email}.\n` +
     `Код действует 15 минут. Если вы не привязывали Google — просто проигнорируйте письмо.`;
 
   try {
@@ -246,9 +253,21 @@ async function sendGoogleLinkEmailCode(user, rawEmail) {
 
 async function verifyGoogleLinkEmailCode(user, rawEmail, rawCode) {
   const email = normalizeEmail(rawEmail);
-  const accountEmail = normalizeEmail(user?.email);
-  if (!accountEmail || email !== accountEmail) {
-    const err = new Error('Введите email вашего аккаунта на stud.kg');
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const err = new Error('Некорректный email');
+    err.status = 400;
+    throw err;
+  }
+
+  const takenByOther = await User.findOne({
+    where: {
+      email: { [Op.iLike]: email },
+      id: { [Op.ne]: user.id }
+    },
+    attributes: ['id']
+  });
+  if (takenByOther) {
+    const err = new Error('Эта почта уже занята другим аккаунтом stud.kg');
     err.status = 400;
     throw err;
   }
