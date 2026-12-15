@@ -629,6 +629,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             root.remove();
             document.body.style.overflow = prevOverflow;
             maybePromptTelegramLink();
+            maybePromptGoogleLink();
         }
 
         function allowLater(message) {
@@ -711,6 +712,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             clearInterval(pollTimer);
             root.remove();
             document.body.style.overflow = prevOverflow;
+            maybePromptGoogleLink();
         }
 
         function waitForLink() {
@@ -770,6 +772,163 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         });
     }
 
+    const GOOGLE_PROMPT_DISMISS_KEY = 'googleLinkPromptDismissed';
+
+    function loadGoogleGisScript() {
+        return new Promise((resolve, reject) => {
+            if (window.google?.accounts?.id) return resolve();
+            const existing = document.querySelector('script[data-google-gis="1"]');
+            if (existing) {
+                existing.addEventListener('load', () => resolve());
+                existing.addEventListener('error', () => reject(new Error('Google GIS')));
+                return;
+            }
+            const s = document.createElement('script');
+            s.src = 'https://accounts.google.com/gsi/client';
+            s.async = true;
+            s.dataset.googleGis = '1';
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error('Не удалось загрузить Google Sign-In'));
+            document.head.appendChild(s);
+        });
+    }
+
+    /**
+     * Полноэкранное напоминание «Привяжите Google» для старых аккаунтов (2 дня, каждый вход).
+     * Закрытие — только на текущую сессию; после привязки больше не показывается.
+     */
+    function maybePromptGoogleLink() {
+        if (!currentUser || !currentUser.googleLinkPrompt || currentUser.googleLinked) return;
+        if (!currentUser.googleClientId) return;
+        if (/^\/(login|register|admin|redact|payment)/.test(window.location.pathname)) return;
+        if (
+            document.getElementById('faceEnrollPrompt')
+            || document.getElementById('telegramLinkPrompt')
+            || document.getElementById('googleLinkPrompt')
+        ) return;
+        try {
+            if (sessionStorage.getItem(GOOGLE_PROMPT_DISMISS_KEY) === '1') return;
+        } catch (_) { /* ignore */ }
+
+        const root = document.createElement('div');
+        root.id = 'googleLinkPrompt';
+        root.className = 'faceid-prompt';
+        root.setAttribute('role', 'dialog');
+        root.setAttribute('aria-modal', 'true');
+        root.innerHTML = `
+            <div class="faceid-prompt-card">
+                <div class="faceid-prompt-icon google-prompt-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="40" height="40">
+                        <path fill="#EA4335" d="M12 10.2v3.6h5.1c-.2 1.2-.9 2.3-1.9 3l3.1 2.4c1.8-1.7 2.9-4.1 2.9-7 0-.7-.1-1.3-.2-1.9H12z"/>
+                        <path fill="#34A853" d="M5.3 14.3 4.4 15l-2.5 2C3.5 20.5 7.5 23 12 23c2.7 0 5-.9 6.7-2.4l-3.1-2.4c-.9.6-2.1 1-3.6 1-2.8 0-5.1-1.9-6-4.4z"/>
+                        <path fill="#4A90E2" d="M3 7.1C2.4 8.3 2 9.6 2 11s.4 2.7 1 3.9l3.3-2.6c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9L3 7.1z"/>
+                        <path fill="#FBBC05" d="M12 4.8c1.5 0 2.8.5 3.8 1.5l2.8-2.8C16.9 1.8 14.7 1 12 1 7.5 1 3.5 3.5 1.9 7.1l3.3 2.6C6.9 7.2 9.2 4.8 12 4.8z"/>
+                    </svg>
+                </div>
+                <h3 class="faceid-prompt-title">Привяжите Google-аккаунт</h3>
+                <p class="faceid-prompt-text">Теперь на stud.kg можно входить через Google. Привяжите тот же Google, что и ваш email <strong>${String(currentUser.email || '').replace(/</g, '')}</strong> — это займёт несколько секунд.</p>
+                <button type="button" class="faceid-enroll-btn faceid-prompt-btn google-prompt-btn" id="googlePromptLinkBtn">Привязать Google</button>
+                <div id="googlePromptFallback" hidden style="margin:0.75rem 0;display:flex;justify-content:center;"></div>
+                <p class="faceid-prompt-error" id="googlePromptStatus"></p>
+                <button type="button" class="faceid-prompt-later" id="googlePromptLaterBtn">Закрыть</button>
+            </div>`;
+        document.body.appendChild(root);
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+
+        const linkBtn = root.querySelector('#googlePromptLinkBtn');
+        const statusEl = root.querySelector('#googlePromptStatus');
+        const laterBtn = root.querySelector('#googlePromptLaterBtn');
+        const fallback = root.querySelector('#googlePromptFallback');
+        const authHeaders = () => ({
+            'Authorization': `Bearer ${currentToken}`,
+            'Content-Type': 'application/json'
+        });
+
+        function close() {
+            root.remove();
+            document.body.style.overflow = prevOverflow;
+        }
+
+        laterBtn.addEventListener('click', () => {
+            try { sessionStorage.setItem(GOOGLE_PROMPT_DISMISS_KEY, '1'); } catch (_) { /* ignore */ }
+            close();
+        });
+
+        async function linkWithCredential(credential) {
+            statusEl.style.color = '';
+            statusEl.textContent = '';
+            const resp = await fetch(`${API_URL}/auth/google/link`, {
+                method: 'POST',
+                headers: authHeaders(),
+                body: JSON.stringify({ credential })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.error || 'Не удалось привязать Google');
+            currentUser.googleLinked = true;
+            currentUser.googleLinkPrompt = false;
+            close();
+            showNotification('Google привязан. Теперь можно входить через Google.', 'success');
+        }
+
+        function showOfficialButton() {
+            if (!fallback || fallback.dataset.rendered === '1') {
+                if (fallback) {
+                    fallback.hidden = false;
+                    fallback.style.display = 'flex';
+                }
+                return;
+            }
+            fallback.hidden = false;
+            fallback.style.display = 'flex';
+            window.google.accounts.id.renderButton(fallback, {
+                theme: 'outline',
+                size: 'large',
+                width: Math.min(320, root.querySelector('.faceid-prompt-card')?.clientWidth || 280),
+                text: 'continue_with',
+                locale: 'ru',
+                shape: 'rectangular'
+            });
+            fallback.dataset.rendered = '1';
+        }
+
+        linkBtn.addEventListener('click', async () => {
+            linkBtn.disabled = true;
+            statusEl.textContent = '';
+            try {
+                await loadGoogleGisScript();
+                window.google.accounts.id.initialize({
+                    client_id: currentUser.googleClientId,
+                    callback: async (response) => {
+                        try {
+                            await linkWithCredential(response.credential);
+                        } catch (err) {
+                            statusEl.textContent = err.message || 'Ошибка привязки';
+                        }
+                    },
+                    ux_mode: 'popup',
+                    auto_select: false,
+                    cancel_on_tap_outside: true
+                });
+                window.google.accounts.id.prompt((notification) => {
+                    if (
+                        notification.isNotDisplayed()
+                        || notification.isSkippedMoment()
+                        || notification.isDismissedMoment()
+                    ) {
+                        showOfficialButton();
+                        statusEl.style.color = 'var(--text-secondary, #475569)';
+                        statusEl.textContent = 'Нажмите кнопку Google ниже, чтобы привязать аккаунт.';
+                    }
+                });
+            } catch (err) {
+                statusEl.textContent = err.message || 'Google Sign-In недоступен';
+            } finally {
+                linkBtn.disabled = false;
+            }
+        });
+    }
+
     async function fetchUser() {
         try {
             const response = await fetch(`${API_URL}/auth/me`, {
@@ -788,6 +947,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 updateUI();
                 maybePromptFaceEnroll();
                 maybePromptTelegramLink();
+                maybePromptGoogleLink();
                 console.log('Пользователь загружен:', currentUser);
                 return true; // Успешная загрузка
             } else {
@@ -2525,6 +2685,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         pendingBroadcastAlerts = [];
         stopChatPolling();
         localStorage.removeItem('token');
+        try { sessionStorage.removeItem(GOOGLE_PROMPT_DISMISS_KEY); } catch (_) { /* ignore */ }
         showNotification('Вы вышли из системы', 'success');
         window.location.href = '/';
     }

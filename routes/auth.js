@@ -31,7 +31,7 @@ const USER_PROFILE_ATTRIBUTES = [
   'id', 'username', 'email', 'createdAt', 'referralCode', 'coins', 'isUgc',
   'subscriptionEndDate', 'usmleSubscriptionEndDate',
   'universityId', 'facultyId', 'course', 'groupName', 'kgmaGroupId', 'scheduleRemindersEnabled',
-  'telegramOptOut'
+  'telegramOptOut', 'googleId'
 ];
 
 function userProfileIncludes() {
@@ -206,6 +206,61 @@ router.post('/google', [
     });
   } catch (error) {
     console.error('Ошибка google auth:', error);
+    res.status(error.status || 500).json({ error: error.message || 'Ошибка сервера' });
+  }
+});
+
+/**
+ * Привязка Google к уже авторизованному аккаунту (тот же email).
+ */
+router.post('/google/link', [
+  body('credential').notEmpty().withMessage('Google credential обязателен')
+], require('../middleware/auth'), async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const { verifyGoogleIdToken, getGoogleClientId } = require('../utils/googleAuth');
+    if (!(await getGoogleClientId())) {
+      return res.status(503).json({ error: 'Вход через Google не настроен' });
+    }
+
+    const profile = await verifyGoogleIdToken(req.body.credential);
+    const user = await User.findByPk(req.user.id);
+    if (!user) {
+      return res.status(401).json({ error: 'Пользователь не найден' });
+    }
+
+    if (user.googleId && user.googleId === profile.googleId) {
+      return res.json({ message: 'Google уже привязан', googleLinked: true });
+    }
+
+    const userEmail = String(user.email || '').trim().toLowerCase();
+    if (userEmail !== profile.email) {
+      return res.status(400).json({
+        error: `Этот Google-аккаунт привязан к другому email (${profile.email}). Войдите в Google с почтой ${user.email}.`
+      });
+    }
+
+    const taken = await User.findOne({
+      where: {
+        googleId: profile.googleId,
+        id: { [Op.ne]: user.id }
+      }
+    });
+    if (taken) {
+      return res.status(409).json({ error: 'Этот Google-аккаунт уже привязан к другому пользователю' });
+    }
+
+    user.googleId = profile.googleId;
+    user.emailVerified = true;
+    await user.save();
+
+    res.json({ message: 'Google привязан', googleLinked: true });
+  } catch (error) {
+    console.error('Ошибка google/link:', error);
     res.status(error.status || 500).json({ error: error.message || 'Ошибка сервера' });
   }
 });
@@ -941,6 +996,13 @@ router.get('/me', require('../middleware/auth'), async (req, res) => {
     payload.hasFaceId = faceCount > 0;
     payload.telegramEnabled = loginMethods.telegram;
     payload.telegramLinked = payload.telegramEnabled ? telegramCount > 0 : false;
+
+    const { shouldPromptGoogleLink } = require('../utils/googleLinkPrompt');
+    payload.googleLinked = !!user.googleId;
+    payload.googleEnabled = !!loginMethods.google;
+    payload.googleClientId = loginMethods.googleClientId || null;
+    payload.googleLinkPrompt = await shouldPromptGoogleLink(user);
+    delete payload.googleId;
 
     const body = { user: payload };
     const decoded = jwt.decode(req.header('Authorization')?.replace('Bearer ', '') || '');

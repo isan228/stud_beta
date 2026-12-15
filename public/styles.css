@@ -10258,6 +10258,24 @@ html[data-theme="dark"] .google-login-btn,
     background: rgba(34, 158, 217, 0.12);
     color: #229ed9;
 }
+.faceid-prompt-btn.google-prompt-btn {
+    background: #fff;
+    color: #3c4043;
+    border: 1.5px solid #dadce0;
+}
+.faceid-prompt-btn.google-prompt-btn:hover {
+    background: #f8f9fa;
+}
+html[data-theme="dark"] .faceid-prompt-btn.google-prompt-btn,
+[data-theme="dark"] .faceid-prompt-btn.google-prompt-btn {
+    background: #1f2937;
+    border-color: #4b5563;
+    color: #e5e7eb;
+}
+.google-prompt-icon {
+    background: transparent !important;
+    color: inherit;
+}
 .faceid-prompt-btn.tg-prompt-btn {
     border-color: #229ed9;
     background: #229ed9;
