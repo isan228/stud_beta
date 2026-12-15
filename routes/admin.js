@@ -4608,7 +4608,23 @@ router.put('/contact-messages/:id/status', adminAuth, [
     message.status = req.body.status;
     await message.save();
 
-    res.json(message);
+    const { maybeRewardQuestionErrorReport } = require('../utils/questionErrorReward');
+    const reward = await maybeRewardQuestionErrorReport(message, {
+      status: req.body.status,
+      actorLabel: req.admin?.username ? `админ ${req.admin.username}` : 'админ'
+    });
+
+    await message.reload();
+    const json = message.toJSON();
+    if (reward.rewarded) {
+      json.reward = reward;
+    } else if (req.body.status === 'replied' && reward.reason === 'already_rewarded') {
+      json.reward = { rewarded: false, alreadyRewarded: true, coins: reward.coins };
+    } else if (req.body.status === 'replied' && reward.reason === 'no_user') {
+      json.reward = { rewarded: false, reason: 'no_user' };
+    }
+
+    res.json(json);
   } catch (error) {
     console.error('Ошибка обновления статуса:', error);
     res.status(500).json({ error: 'Ошибка сервера' });

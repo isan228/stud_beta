@@ -107,12 +107,16 @@ router.post('/test-error-report', [
       email: senderEmail.slice(0, 100),
       subject: 'bug',
       message: messageLines.join('\n'),
-      status: 'new'
+      status: 'new',
+      reporterUserId: user?.id || null
     });
 
     res.status(201).json({
-      message: 'Спасибо, отчет об ошибке отправлен администратору',
-      id: contactMessage.id
+      message: user
+        ? 'Спасибо! После исправления вам начислим 10 монет.'
+        : 'Спасибо, отчет об ошибке отправлен администратору',
+      id: contactMessage.id,
+      rewardHint: user ? 10 : null
     });
   } catch (error) {
     console.error('Ошибка сохранения отчета об ошибке вопроса:', error);

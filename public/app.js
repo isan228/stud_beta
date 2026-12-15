@@ -6934,7 +6934,12 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 return;
             }
 
-            showNotification('Отчет отправлен администратору. Спасибо!', 'success');
+            showNotification(
+                result.message || (currentToken
+                    ? 'Отчёт отправлен. После исправления начислим 10 монет. Спасибо!'
+                    : 'Отчёт отправлен администратору. Спасибо!'),
+                'success'
+            );
             closeQuestionErrorModal();
         } catch (error) {
             console.error('Ошибка отправки отчета об ошибке вопроса:', error);

@@ -567,8 +567,17 @@ async function saveErrorReportStatus() {
             headers: { ...editorAuthHeaders(), 'Content-Type': 'application/json' },
             body: JSON.stringify({ status })
         });
+        const result = await response.json().catch(() => ({}));
         if (response.ok) {
-            showNotification('Статус сохранён', 'success');
+            if (result.reward?.rewarded) {
+                showNotification(`Статус сохранён. Начислено ${result.reward.coins} монет пользователю ${result.reward.username || ''}`.trim(), 'success');
+            } else if (result.reward?.alreadyRewarded) {
+                showNotification('Статус сохранён. Вознаграждение уже было начислено ранее.', 'success');
+            } else if (result.reward?.reason === 'no_user') {
+                showNotification('Статус сохранён. Автор отчёта не авторизован — монеты не начислены.', 'success');
+            } else {
+                showNotification('Статус сохранён', 'success');
+            }
             document.getElementById('errorReportModal').style.display = 'none';
             loadErrorReports(currentErrorsPage);
             loadErrorStats();

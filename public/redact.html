@@ -94,12 +94,13 @@
             <div id="errorsTab" class="admin-tab-content">
                 <div class="admin-section-header">
                     <h2>Отчёты об ошибках в вопросах</h2>
+                    <p class="page-description" style="margin: 0.35rem 0 0.75rem;">После исправления поставьте статус «Исправлено» — автору начислятся 10 монет и уведомление.</p>
                     <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
                         <select id="errorsStatusFilter" class="form-group input">
                             <option value="">Все статусы</option>
                             <option value="new">Новые</option>
                             <option value="read">Прочитанные</option>
-                            <option value="replied">Обработанные</option>
+                            <option value="replied">Исправленные</option>
                             <option value="archived">Архив</option>
                         </select>
                         <input type="text" id="errorsSearch" class="form-group input" placeholder="Поиск...">
@@ -178,14 +179,17 @@
             <div id="errorReportBody" style="white-space: pre-wrap; font-size: 0.9rem; line-height: 1.5; margin: 1rem 0;"></div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
                 <button type="button" class="btn btn-primary" id="openQuestionFromReportBtn" style="display: none;">Перейти к вопросу</button>
-                <select id="errorReportStatus" class="form-group input" style="max-width: 200px;">
+                <select id="errorReportStatus" class="form-group input" style="max-width: 280px;">
                     <option value="new">Новое</option>
                     <option value="read">Прочитано</option>
-                    <option value="replied">Обработано</option>
+                    <option value="replied">Исправлено (начислить 10 монет)</option>
                     <option value="archived">Архив</option>
                 </select>
                 <button type="button" class="btn btn-secondary" id="saveErrorStatusBtn">Сохранить статус</button>
             </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0 0 1rem;">
+                Статус «Исправлено» начисляет автору отчёта 10 монет и уведомление в колокольчик.
+            </p>
             <button type="button" class="btn btn-secondary modal-cancel">Закрыть</button>
         </div>
     </div>
@@ -193,6 +197,6 @@
     <div id="notification" class="notification" style="display: none;"></div>
 
     <script src="/question-image-form.js"></script>
-    <script src="/redact.js"></script>
+    <script src="/redact.js?v=20261215c"></script>
 </body>
 </html>

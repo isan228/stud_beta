@@ -585,9 +585,23 @@ router.put('/error-reports/:id/status', editorAuth, [
     message.status = req.body.status;
     await message.save();
 
+    const { maybeRewardQuestionErrorReport } = require('../utils/questionErrorReward');
+    const reward = await maybeRewardQuestionErrorReport(message, {
+      status: req.body.status,
+      actorLabel: req.editor?.username ? `редактор ${req.editor.username}` : 'редактор'
+    });
+
+    await message.reload();
     const json = message.toJSON();
     json.questionId = parseQuestionIdFromReport(json.message);
     json.testId = parseTestIdFromReport(json.message);
+    if (reward.rewarded) {
+      json.reward = reward;
+    } else if (req.body.status === 'replied' && reward.reason === 'already_rewarded') {
+      json.reward = { rewarded: false, alreadyRewarded: true, coins: reward.coins };
+    } else if (req.body.status === 'replied' && reward.reason === 'no_user') {
+      json.reward = { rewarded: false, reason: 'no_user' };
+    }
 
     let testName = null;
     if (json.testId) {
@@ -603,7 +617,8 @@ router.put('/error-reports/:id/status', editorAuth, [
       status: req.body.status,
       questionId: json.questionId,
       testId: json.testId,
-      testName
+      testName,
+      rewardCoins: reward.rewarded ? reward.coins : 0
     });
 
     res.json(json);

@@ -4341,12 +4341,20 @@ function setupAdminEventListeners() {
                         body: JSON.stringify({ status })
                     });
 
+                    const result = await response.json().catch(() => ({}));
                     if (response.ok) {
-                        showNotification('Статус обновлен', 'success');
+                        if (result.reward?.rewarded) {
+                            showNotification(`Статус обновлён. Начислено ${result.reward.coins} монет пользователю ${result.reward.username || ''}`.trim(), 'success');
+                        } else if (result.reward?.alreadyRewarded) {
+                            showNotification('Статус обновлён. Вознаграждение уже было начислено ранее.', 'success');
+                        } else if (result.reward?.reason === 'no_user') {
+                            showNotification('Статус обновлён. Автор отчёта не авторизован — монеты не начислены.', 'success');
+                        } else {
+                            showNotification('Статус обновлен', 'success');
+                        }
                         loadMessages(currentMessagesPage);
                         loadDashboard();
                     } else {
-                        const result = await response.json();
                         showNotification(result.error || 'Ошибка обновления', 'error');
                     }
                 } catch (error) {

@@ -31,6 +31,16 @@ const ContactMessage = sequelize.define('ContactMessage', {
     type: DataTypes.ENUM('new', 'read', 'replied', 'archived'),
     defaultValue: 'new'
   },
+  /** Автор отчёта об ошибке в вопросе (если был авторизован) */
+  reporterUserId: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  /** Когда начислили монеты за исправление */
+  rewardedAt: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
   createdAt: {
     type: DataTypes.DATE,
     defaultValue: DataTypes.NOW

@@ -128,8 +128,9 @@ async function logQuestionAudit({
   }
 }
 
-async function logErrorReportAudit({ actorType, actorId, actorUsername, reportId, status, questionId, testId, testName }) {
+async function logErrorReportAudit({ actorType, actorId, actorUsername, reportId, status, questionId, testId, testName, rewardCoins }) {
   try {
+    const rewardPart = rewardCoins > 0 ? `; начислено ${rewardCoins} монет` : '';
     await EditorAuditLog.create({
       actorType,
       actorId,
@@ -138,7 +139,7 @@ async function logErrorReportAudit({ actorType, actorId, actorUsername, reportId
       questionId: questionId || null,
       testId: testId || null,
       testName: testName ? String(testName).slice(0, 255) : null,
-      details: `Отчёт #${reportId}: статус → ${status}`
+      details: `Отчёт #${reportId}: статус → ${status}${rewardPart}`
     });
   } catch (err) {
     console.error('Не удалось записать журнал отчёта:', err);

@@ -609,7 +609,12 @@
                     window.showNotification?.(result.error || 'Ошибка отправки', 'error');
                     return;
                 }
-                window.showNotification?.('Отчет отправлен. Спасибо!', 'success');
+                window.showNotification?.(
+                    result.message || (token
+                        ? 'Отчёт отправлен. После исправления начислим 10 монет. Спасибо!'
+                        : 'Отчёт отправлен. Спасибо!'),
+                    'success'
+                );
                 closeFeedback();
             } catch (_) {
                 window.showNotification?.('Ошибка соединения', 'error');
