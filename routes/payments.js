@@ -8,7 +8,24 @@ const { getPlansForUniversity, getPlanPrice, getPlansForUsmle, getUsmlePlanPrice
 const { isAdminLinkedUser } = require('../utils/adminUserAccess');
 const auth = require('../middleware/auth');
 
-async function resolvePromoCode(rawCode) {
+function promoPlanLabel(promo) {
+  if (!promo) return '';
+  const program = promo.programType === 'usmle'
+    ? 'USMLE'
+    : (promo.programType === 'university' ? 'Университет' : null);
+  const months = promo.months ? `${promo.months} мес.` : null;
+  if (program && months) return `${program} · ${months}`;
+  if (program) return program;
+  if (months) return months;
+  return 'все тарифы';
+}
+
+/**
+ * @param {string} rawCode
+ * @param {{ programType?: string, months?: number|string, universityId?: number|string|null }} [ctx]
+ * @param {{ skipPlanCheck?: boolean }} [opts]
+ */
+async function resolvePromoCode(rawCode, ctx = {}, opts = {}) {
   const promoCodeRaw = String(rawCode || '').trim();
   if (!promoCodeRaw) {
     return { promo: null, error: null };
@@ -29,7 +46,72 @@ async function resolvePromoCode(rawCode) {
     return { promo: null, error: 'Лимит использований промокода исчерпан' };
   }
 
+  if (opts.skipPlanCheck) {
+    return { promo, error: null };
+  }
+
+  const wantProgram = ctx.programType === 'usmle' || ctx.programType === 'university'
+    ? ctx.programType
+    : null;
+  const wantMonths = ctx.months != null && ctx.months !== ''
+    ? parseInt(ctx.months, 10)
+    : null;
+  const wantUni = ctx.universityId != null && ctx.universityId !== ''
+    ? parseInt(ctx.universityId, 10)
+    : null;
+
+  if (promo.programType && wantProgram && promo.programType !== wantProgram) {
+    return {
+      promo: null,
+      error: `Этот промокод только для тарифа «${promoPlanLabel(promo)}»`
+    };
+  }
+  if (promo.months && wantMonths && Number(promo.months) !== Number(wantMonths)) {
+    return {
+      promo: null,
+      error: `Этот промокод только для тарифа «${promoPlanLabel(promo)}»`
+    };
+  }
+  if (promo.universityId && wantUni && Number(promo.universityId) !== Number(wantUni)) {
+    return {
+      promo: null,
+      error: 'Этот промокод не действует для вашего университета'
+    };
+  }
+  if ((promo.programType || promo.months) && !wantProgram && !wantMonths) {
+    return {
+      promo: null,
+      error: `Выберите тариф «${promoPlanLabel(promo)}», чтобы применить этот промокод`
+    };
+  }
+
   return { promo, error: null };
+}
+
+function promoContextFromRequest(req, extras = {}) {
+  const body = req.body || {};
+  const reg = body.registrationData || {};
+  const programType = extras.programType
+    || body.programType
+    || reg.programType
+    || (body.paymentType === 'usmle_subscription' ? 'usmle' : null)
+    || (String(body.paymentType || '').includes('usmle') ? 'usmle' : null)
+    || 'university';
+  const months = extras.months
+    ?? body.subscriptionType
+    ?? body.months
+    ?? reg.subscription?.type
+    ?? reg.subscriptionType
+    ?? null;
+  const universityId = extras.universityId
+    ?? body.universityId
+    ?? reg.universityId
+    ?? null;
+  return {
+    programType: programType === 'usmle' ? 'usmle' : 'university',
+    months,
+    universityId
+  };
 }
 
 /** Продлить university / USMLE подписку на N месяцев от сейчас или от текущей даты окончания. */
@@ -99,7 +181,10 @@ async function applyPromoUsageOnSuccess(transaction, payload = null) {
 }
 
 router.post('/validate-promo', [
-  body('promoCode').trim().isLength({ min: 3, max: 64 }).withMessage('Некорректный промокод')
+  body('promoCode').trim().isLength({ min: 3, max: 64 }).withMessage('Некорректный промокод'),
+  body('programType').optional().isIn(['university', 'usmle']),
+  body('months').optional({ checkFalsy: true }).isInt({ min: 1, max: 24 }),
+  body('universityId').optional({ checkFalsy: true }).isInt({ min: 1 })
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -107,7 +192,8 @@ router.post('/validate-promo', [
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { promo, error } = await resolvePromoCode(req.body.promoCode);
+    const ctx = promoContextFromRequest(req);
+    const { promo, error } = await resolvePromoCode(req.body.promoCode, ctx);
     if (!promo) {
       return res.status(400).json({ error });
     }
@@ -115,7 +201,11 @@ router.post('/validate-promo', [
     return res.json({
       valid: true,
       promoCode: promo.code,
-      discountPercent: promo.discountPercent
+      discountPercent: promo.discountPercent,
+      programType: promo.programType || null,
+      months: promo.months || null,
+      universityId: promo.universityId || null,
+      planLabel: promoPlanLabel(promo)
     });
   } catch (error) {
     console.error('Error validating promo code:', error);
@@ -129,7 +219,10 @@ router.post('/validate-promo', [
  * POST /api/payments/validate-code
  */
 router.post('/validate-code', [
-  body('code').trim().isLength({ min: 3, max: 64 }).withMessage('Некорректный код')
+  body('code').trim().isLength({ min: 3, max: 64 }).withMessage('Некорректный код'),
+  body('programType').optional().isIn(['university', 'usmle']),
+  body('months').optional({ checkFalsy: true }).isInt({ min: 1, max: 24 }),
+  body('universityId').optional({ checkFalsy: true }).isInt({ min: 1 })
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -138,13 +231,23 @@ router.post('/validate-code', [
     }
 
     const code = String(req.body.code || '').trim().toUpperCase();
-    const { promo, error: promoError } = await resolvePromoCode(code);
+    const ctx = promoContextFromRequest(req);
+    const hasPlanCtx = !!(req.body.months || req.body.subscriptionType || req.body.programType);
+    const { promo, error: promoError } = await resolvePromoCode(
+      code,
+      hasPlanCtx ? ctx : {},
+      { skipPlanCheck: !hasPlanCtx }
+    );
     if (promo) {
       return res.json({
         valid: true,
         type: 'promo',
         code: promo.code,
-        discountPercent: promo.discountPercent
+        discountPercent: promo.discountPercent,
+        programType: promo.programType || null,
+        months: promo.months || null,
+        universityId: promo.universityId || null,
+        planLabel: promoPlanLabel(promo)
       });
     }
 
@@ -161,7 +264,6 @@ router.post('/validate-code', [
       });
     }
 
-    // Если промокод есть, но недействителен — покажем эту ошибку, а не «не найден»
     if (promoError && promoError !== 'Промокод не найден') {
       return res.status(400).json({ error: promoError });
     }
@@ -960,7 +1062,11 @@ router.post('/mobile-prepare', auth, [
     let promoCodeData = null;
     let promoDiscountAmount = 0;
     if (req.body.promoCode) {
-      const { promo, error } = await resolvePromoCode(req.body.promoCode);
+      const { promo, error } = await resolvePromoCode(req.body.promoCode, {
+        programType,
+        months,
+        universityId: user.universityId
+      });
       if (!promo) {
         return res.status(400).json({ error });
       }
@@ -1220,7 +1326,11 @@ router.post('/create', [
     let promoCodeData = null;
     let promoDiscountAmount = 0;
     if (req.body.promoCode) {
-      const { promo, error } = await resolvePromoCode(req.body.promoCode);
+      const { promo, error } = await resolvePromoCode(req.body.promoCode, {
+        programType,
+        months,
+        universityId: user.universityId
+      });
       if (!promo) {
         return res.status(400).json({ error });
       }
@@ -1547,7 +1657,11 @@ router.post('/create-registration', [
     }
 
     if (req.body.promoCode) {
-      const { promo, error } = await resolvePromoCode(req.body.promoCode);
+      const { promo, error } = await resolvePromoCode(req.body.promoCode, {
+        programType,
+        months,
+        universityId: university.id
+      });
       if (!promo) {
         return res.status(400).json({ error });
       }

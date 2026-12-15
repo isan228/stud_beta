@@ -341,6 +341,12 @@ sequelize.authenticate()
     } catch (e) {
       console.warn('ensureFaceProfilesSchema:', e.message);
     }
+    try {
+      const { ensurePromoCodesSchema } = require('./utils/ensurePromoCodesSchema');
+      await ensurePromoCodesSchema();
+    } catch (e) {
+      console.warn('ensurePromoCodesSchema:', e.message);
+    }
     const { ensureUniversities } = require('./utils/ensureUniversities');
     await ensureUniversities();
     try {

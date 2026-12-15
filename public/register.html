@@ -1042,6 +1042,7 @@
         };
         const err = document.getElementById('err-plan');
         if (err) { err.textContent = ''; err.classList.remove('visible'); }
+        validateUnifiedCode();
     }
 
     async function loadRegistrationPlans() {
@@ -1252,10 +1253,17 @@
             return false;
         }
         try {
+            const body = { code };
+            if (selectedRegPlan?.months) {
+                body.months = selectedRegPlan.months;
+                body.programType = selectedRegProgram === 'usmle' ? 'usmle' : 'university';
+                const uniId = document.getElementById('regUniversity')?.value;
+                if (uniId) body.universityId = parseInt(uniId, 10);
+            }
             const res = await fetch('/api/payments/validate-code', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ code })
+                body: JSON.stringify(body)
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
@@ -1268,7 +1276,8 @@
             unifiedCodeValue = data.code || code.toUpperCase();
             if (data.type === 'promo') {
                 referralCode = null;
-                setUnifiedCodeHint(`Промокод применён: скидка ${data.discountPercent}%`, 'ok');
+                const planPart = data.planLabel ? ` · ${data.planLabel}` : '';
+                setUnifiedCodeHint(`Промокод применён: скидка ${data.discountPercent}%${planPart}`, 'ok');
             } else {
                 referralCode = unifiedCodeValue;
                 const who = data.referrerUsername ? ` (${data.referrerUsername})` : '';

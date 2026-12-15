@@ -945,11 +945,26 @@
                 <div id="promoTab" class="admin-tab-content">
                     <div class="admin-section-header">
                         <h2>Промокоды</h2>
+                        <p class="page-description" style="margin-top: 0.5rem;">Каждый промокод действует только на выбранный тариф (программа + срок).</p>
                     </div>
                     <form id="promoForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; margin-bottom: 1rem;">
                         <input type="hidden" id="promoId">
                         <input type="text" id="promoCode" placeholder="Код (например, SPRING27)" required>
                         <input type="number" id="promoDiscountPercent" min="1" max="100" placeholder="Скидка %" required>
+                        <select id="promoProgramType" required>
+                            <option value="">Программа тарифа</option>
+                            <option value="university">Университет</option>
+                            <option value="usmle">USMLE</option>
+                        </select>
+                        <select id="promoMonths" required>
+                            <option value="">Срок тарифа</option>
+                            <option value="1">1 месяц</option>
+                            <option value="3">3 месяца</option>
+                            <option value="12">12 месяцев</option>
+                        </select>
+                        <select id="promoUniversityId">
+                            <option value="">Все университеты</option>
+                        </select>
                         <input type="number" id="promoUsageLimit" min="1" placeholder="Лимит (опц.)">
                         <input type="datetime-local" id="promoExpiresAt" placeholder="Действует до (опц.)">
                         <label style="display: flex; align-items: center; gap: 0.5rem;">
@@ -2776,7 +2791,7 @@
 
     <div id="notification" class="notification"></div>
     <script src="question-image-form.js"></script>
-    <script src="admin.js?v=20261215a"></script>
+    <script src="admin.js?v=20261215b"></script>
     <script src="admin-mail.js"></script>
     <!-- app.js не нужен на странице админки, чтобы избежать конфликтов -->
 </body>

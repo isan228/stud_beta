@@ -4425,6 +4425,7 @@ function setupAdminEventListeners() {
     if (promoResetBtn) {
         promoResetBtn.addEventListener('click', resetPromoForm);
     }
+    document.getElementById('promoProgramType')?.addEventListener('change', syncPromoUniversityVisibility);
 
     const subsAdminUniversity = document.getElementById('subsAdminUniversity');
     if (subsAdminUniversity) {
@@ -4812,6 +4813,53 @@ async function saveSiteBannerSettings() {
     }
 }
 
+function formatPromoPlanLabel(item) {
+    const program = item.programType === 'usmle'
+        ? 'USMLE'
+        : (item.programType === 'university' ? 'Университет' : 'Все программы');
+    const months = item.months ? `${item.months} мес.` : 'все сроки';
+    let uni = '';
+    if (item.programType === 'university' && item.universityId) {
+        const list = window.__adminUniversitiesCache || [];
+        const found = list.find((u) => Number(u.id) === Number(item.universityId));
+        uni = found ? ` · ${found.shortName || found.name}` : ` · uni #${item.universityId}`;
+    } else if (item.programType === 'university') {
+        uni = ' · все университеты';
+    }
+    return `${program} · ${months}${uni}`;
+}
+
+function syncPromoUniversityVisibility() {
+    const program = document.getElementById('promoProgramType')?.value;
+    const uniSelect = document.getElementById('promoUniversityId');
+    if (!uniSelect) return;
+    const show = program === 'university';
+    uniSelect.style.display = show ? '' : 'none';
+    uniSelect.disabled = !show;
+    if (!show) uniSelect.value = '';
+}
+
+async function ensurePromoUniversityOptions() {
+    const select = document.getElementById('promoUniversityId');
+    if (!select) return;
+    if (select.options.length > 1) return;
+    try {
+        const response = await fetch(`${ADMIN_API_URL}/universities?compact=1`, {
+            headers: { 'Authorization': `Bearer ${currentAdminToken}` }
+        });
+        if (!response.ok) return;
+        const universities = await response.json();
+        window.__adminUniversitiesCache = universities;
+        select.innerHTML = '<option value="">Все университеты</option>' +
+            (universities || []).map((u) => {
+                const label = (u.shortName || u.name || 'Университет').replace(/</g, '&lt;');
+                return `<option value="${u.id}">${label}</option>`;
+            }).join('');
+    } catch (e) {
+        console.warn('Не удалось загрузить университеты для промокодов', e);
+    }
+}
+
 function resetPromoForm() {
     const promoId = document.getElementById('promoId');
     const promoCode = document.getElementById('promoCode');
@@ -4819,16 +4867,25 @@ function resetPromoForm() {
     const promoUsageLimit = document.getElementById('promoUsageLimit');
     const promoExpiresAt = document.getElementById('promoExpiresAt');
     const promoIsActive = document.getElementById('promoIsActive');
+    const promoProgramType = document.getElementById('promoProgramType');
+    const promoMonths = document.getElementById('promoMonths');
+    const promoUniversityId = document.getElementById('promoUniversityId');
     if (promoId) promoId.value = '';
     if (promoCode) promoCode.value = '';
     if (promoDiscountPercent) promoDiscountPercent.value = '';
     if (promoUsageLimit) promoUsageLimit.value = '';
     if (promoExpiresAt) promoExpiresAt.value = '';
     if (promoIsActive) promoIsActive.checked = true;
+    if (promoProgramType) promoProgramType.value = '';
+    if (promoMonths) promoMonths.value = '';
+    if (promoUniversityId) promoUniversityId.value = '';
+    syncPromoUniversityVisibility();
 }
 
 async function loadPromoCodes() {
     try {
+        await ensurePromoUniversityOptions();
+        syncPromoUniversityVisibility();
         const response = await fetch(`${ADMIN_API_URL}/promo-codes`, {
             headers: { 'Authorization': `Bearer ${currentAdminToken}` }
         });
@@ -4846,7 +4903,7 @@ async function loadPromoCodes() {
                 <div style="flex: 1;">
                     <strong>${item.code}</strong>
                     <p style="margin: 0.25rem 0; color: var(--text-secondary);">
-                        Скидка: ${item.discountPercent}% | Использовано: ${item.usedCount}${item.usageLimit ? `/${item.usageLimit}` : ''}
+                        Тариф: ${formatPromoPlanLabel(item)} | Скидка: ${item.discountPercent}% | Использовано: ${item.usedCount}${item.usageLimit ? `/${item.usageLimit}` : ''}
                     </p>
                     <p style="margin: 0; color: var(--text-muted); font-size: 0.875rem;">
                         ${item.isActive ? 'Активен' : 'Выключен'}${item.expiresAt ? ` | До: ${new Date(item.expiresAt).toLocaleString('ru-RU')}` : ''}
@@ -4866,6 +4923,7 @@ async function loadPromoCodes() {
 
 async function editPromoCode(id) {
     try {
+        await ensurePromoUniversityOptions();
         const response = await fetch(`${ADMIN_API_URL}/promo-codes`, {
             headers: { 'Authorization': `Bearer ${currentAdminToken}` }
         });
@@ -4879,6 +4937,13 @@ async function editPromoCode(id) {
         document.getElementById('promoUsageLimit').value = item.usageLimit || '';
         document.getElementById('promoExpiresAt').value = toDateTimeLocalValue(item.expiresAt);
         document.getElementById('promoIsActive').checked = item.isActive !== false;
+        const programEl = document.getElementById('promoProgramType');
+        const monthsEl = document.getElementById('promoMonths');
+        const uniEl = document.getElementById('promoUniversityId');
+        if (programEl) programEl.value = item.programType || '';
+        if (monthsEl) monthsEl.value = item.months != null ? String(item.months) : '';
+        syncPromoUniversityVisibility();
+        if (uniEl) uniEl.value = item.universityId != null ? String(item.universityId) : '';
     } catch (error) {
         console.error('Ошибка редактирования промокода:', error);
         showNotification('Ошибка загрузки промокода', 'error');
@@ -7191,9 +7256,19 @@ function previewFlashcardAdmin() {
 async function savePromoCode(e) {
     e.preventDefault();
     const promoId = document.getElementById('promoId')?.value || '';
+    const programType = document.getElementById('promoProgramType')?.value || '';
+    const months = parseInt(document.getElementById('promoMonths')?.value || '', 10);
+    const universityRaw = document.getElementById('promoUniversityId')?.value || '';
+    if (!programType || ![1, 3, 12].includes(months)) {
+        showNotification('Выберите программу и срок тарифа', 'error');
+        return;
+    }
     const payload = {
         code: document.getElementById('promoCode')?.value || '',
         discountPercent: parseInt(document.getElementById('promoDiscountPercent')?.value || '0', 10),
+        programType,
+        months,
+        universityId: programType === 'university' && universityRaw ? parseInt(universityRaw, 10) : null,
         usageLimit: document.getElementById('promoUsageLimit')?.value || null,
         expiresAt: document.getElementById('promoExpiresAt')?.value ? new Date(document.getElementById('promoExpiresAt').value).toISOString() : null,
         isActive: document.getElementById('promoIsActive')?.checked
@@ -7211,7 +7286,7 @@ async function savePromoCode(e) {
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) {
-            showNotification(result.error || 'Ошибка сохранения промокода', 'error');
+            showNotification(result.error || result.errors?.[0]?.msg || 'Ошибка сохранения промокода', 'error');
             return;
         }
         showNotification(promoId ? 'Промокод обновлен' : 'Промокод создан', 'success');

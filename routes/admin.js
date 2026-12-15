@@ -4786,9 +4786,37 @@ router.get('/promo-codes', adminAuth, requireFullAdmin, async (req, res) => {
   }
 });
 
+function parsePromoPlanFields(body) {
+  const programType = body.programType === 'usmle' || body.programType === 'university'
+    ? body.programType
+    : null;
+  const monthsRaw = body.months;
+  const months = monthsRaw === null || monthsRaw === undefined || monthsRaw === ''
+    ? null
+    : parseInt(monthsRaw, 10);
+  if (months != null && ![1, 3, 12].includes(months)) {
+    const err = new Error('Срок тарифа должен быть 1, 3 или 12 месяцев');
+    err.status = 400;
+    throw err;
+  }
+  let universityId = body.universityId === null || body.universityId === undefined || body.universityId === ''
+    ? null
+    : parseInt(body.universityId, 10);
+  if (programType === 'usmle') universityId = null;
+  if (!programType || !months) {
+    const err = new Error('Укажите программу и срок тарифа для промокода');
+    err.status = 400;
+    throw err;
+  }
+  return { programType, months, universityId };
+}
+
 router.post('/promo-codes', adminAuth, requireFullAdmin, [
   body('code').trim().isLength({ min: 3, max: 64 }).withMessage('Код должен быть от 3 до 64 символов'),
   body('discountPercent').isInt({ min: 1, max: 100 }).withMessage('Скидка должна быть от 1 до 100%'),
+  body('programType').isIn(['university', 'usmle']).withMessage('Выберите программу тарифа'),
+  body('months').isInt().isIn([1, 3, 12]).withMessage('Срок тарифа: 1, 3 или 12 месяцев'),
+  body('universityId').optional({ values: 'null' }).isInt({ min: 1 }).withMessage('Некорректный университет'),
   body('usageLimit').optional({ values: 'null' }).isInt({ min: 1 }).withMessage('Лимит использований должен быть больше 0'),
   body('expiresAt').optional({ values: 'null' }).isISO8601().withMessage('Некорректная дата окончания'),
   body('isActive').optional().isBoolean().withMessage('isActive должен быть boolean')
@@ -4806,6 +4834,12 @@ router.post('/promo-codes', adminAuth, requireFullAdmin, [
       : parseInt(req.body.usageLimit, 10);
     const expiresAt = req.body.expiresAt ? new Date(req.body.expiresAt) : null;
     const isActive = req.body.isActive === undefined ? true : Boolean(req.body.isActive);
+    let plan;
+    try {
+      plan = parsePromoPlanFields(req.body);
+    } catch (e) {
+      return res.status(e.status || 400).json({ error: e.message });
+    }
 
     const existing = await PromoCode.findOne({ where: { code } });
     if (existing) {
@@ -4817,7 +4851,10 @@ router.post('/promo-codes', adminAuth, requireFullAdmin, [
       discountPercent,
       usageLimit,
       expiresAt,
-      isActive
+      isActive,
+      programType: plan.programType,
+      months: plan.months,
+      universityId: plan.universityId
     });
 
     res.status(201).json({ message: 'Промокод создан', promoCode });
@@ -4830,6 +4867,9 @@ router.post('/promo-codes', adminAuth, requireFullAdmin, [
 router.put('/promo-codes/:id', adminAuth, requireFullAdmin, [
   body('code').optional().trim().isLength({ min: 3, max: 64 }).withMessage('Код должен быть от 3 до 64 символов'),
   body('discountPercent').optional().isInt({ min: 1, max: 100 }).withMessage('Скидка должна быть от 1 до 100%'),
+  body('programType').optional().isIn(['university', 'usmle']).withMessage('Выберите программу тарифа'),
+  body('months').optional({ values: 'null' }).isInt().isIn([1, 3, 12]).withMessage('Срок тарифа: 1, 3 или 12 месяцев'),
+  body('universityId').optional({ values: 'null' }).isInt({ min: 1 }).withMessage('Некорректный университет'),
   body('usageLimit').optional({ values: 'null' }).isInt({ min: 1 }).withMessage('Лимит использований должен быть больше 0'),
   body('expiresAt').optional({ values: 'null' }).isISO8601().withMessage('Некорректная дата окончания'),
   body('isActive').optional().isBoolean().withMessage('isActive должен быть boolean')
@@ -4866,6 +4906,24 @@ router.put('/promo-codes/:id', adminAuth, requireFullAdmin, [
     }
     if (req.body.isActive !== undefined) {
       promoCode.isActive = Boolean(req.body.isActive);
+    }
+    if (
+      req.body.programType !== undefined
+      || req.body.months !== undefined
+      || req.body.universityId !== undefined
+    ) {
+      try {
+        const plan = parsePromoPlanFields({
+          programType: req.body.programType !== undefined ? req.body.programType : promoCode.programType,
+          months: req.body.months !== undefined ? req.body.months : promoCode.months,
+          universityId: req.body.universityId !== undefined ? req.body.universityId : promoCode.universityId
+        });
+        promoCode.programType = plan.programType;
+        promoCode.months = plan.months;
+        promoCode.universityId = plan.universityId;
+      } catch (e) {
+        return res.status(e.status || 400).json({ error: e.message });
+      }
     }
 
     await promoCode.save();

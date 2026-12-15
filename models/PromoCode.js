@@ -20,6 +20,21 @@ const PromoCode = sequelize.define('PromoCode', {
       max: 100
     }
   },
+  /** university | usmle | null (старые коды — на все тарифы) */
+  programType: {
+    type: DataTypes.STRING(20),
+    allowNull: true
+  },
+  /** 1 | 3 | 12 | null (старые коды — на все сроки) */
+  months: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
+  /** Только для university; null = все университеты */
+  universityId: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  },
   isActive: {
     type: DataTypes.BOOLEAN,
     allowNull: false,
