@@ -2222,17 +2222,64 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         syncSiteBannerOffset(null);
     }
 
+    function formatSiteBannerEndsAt(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (!Number.isFinite(d.getTime())) return '';
+        return d.toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+
+    function formatSiteBannerRemaining(iso) {
+        if (!iso) return '';
+        const ms = Date.parse(iso) - Date.now();
+        if (!Number.isFinite(ms) || ms <= 0) return '';
+        const totalMin = Math.ceil(ms / 60000);
+        if (totalMin < 60) return `ещё около ${totalMin} мин.`;
+        const hours = Math.floor(totalMin / 60);
+        const mins = totalMin % 60;
+        if (hours < 48) {
+            return mins ? `ещё около ${hours} ч. ${mins} мин.` : `ещё около ${hours} ч.`;
+        }
+        const days = Math.ceil(hours / 24);
+        return `ещё около ${days} дн.`;
+    }
+
+    function buildSiteBannerText(baseText, endsAt) {
+        const text = String(baseText || '').trim();
+        if (!text) return '';
+        if (!endsAt) return text;
+        const until = formatSiteBannerEndsAt(endsAt);
+        const left = formatSiteBannerRemaining(endsAt);
+        if (!until) return text;
+        return left ? `${text} До ${until} (${left}).` : `${text} До ${until}.`;
+    }
+
+    function removeSiteInfoBanner(bannerEl) {
+        if (bannerEl) bannerEl.remove();
+        else document.getElementById('siteInfoBanner')?.remove();
+        document.body?.classList.remove('has-site-banner');
+        syncSiteBannerOffset(null);
+    }
+
     async function initSiteInfoBanner() {
         if (shouldHideSiteInfoBanner()) return;
         try {
             const response = await fetch(`${API_URL}/settings/site-banner`);
             if (!response.ok) return;
             const data = await response.json();
-            if (!data?.enabled) return;
-            const text = String(data.text || '').trim();
+            const endsAt = data?.endsAt || null;
+            if (endsAt && Date.parse(endsAt) <= Date.now()) return;
+            if (!(data?.enabled || data?.active)) return;
+            const text = buildSiteBannerText(data.text, endsAt);
             if (!text) return;
 
-            const textKey = text.slice(0, 200);
+            const textKey = `${String(data.text || '').trim().slice(0, 160)}|${endsAt || ''}`;
             try {
                 if (sessionStorage.getItem('siteBannerDismissed') === textKey) return;
             } catch (_) { /* ignore */ }
@@ -2250,7 +2297,8 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 <span class="site-info-banner-text"></span>
                 <button type="button" class="site-info-banner-close" aria-label="Скрыть уведомление">&times;</button>
             `;
-            banner.querySelector('.site-info-banner-text').textContent = text;
+            const textEl = banner.querySelector('.site-info-banner-text');
+            textEl.textContent = text;
             banner.querySelector('.site-info-banner-close')?.addEventListener('click', () => {
                 dismissSiteInfoBanner(banner, textKey);
             });
@@ -2264,6 +2312,34 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
 
             syncSiteBannerOffset(banner);
             window.addEventListener('resize', () => syncSiteBannerOffset(banner), { passive: true });
+
+            if (endsAt) {
+                const msLeft = Date.parse(endsAt) - Date.now();
+                if (Number.isFinite(msLeft) && msLeft > 0) {
+                    const tick = () => {
+                        if (document.getElementById('siteInfoBanner') !== banner) {
+                            window.clearInterval(tickId);
+                            return;
+                        }
+                        if (Date.parse(endsAt) <= Date.now()) {
+                            window.clearInterval(tickId);
+                            removeSiteInfoBanner(banner);
+                            return;
+                        }
+                        if (textEl) {
+                            textEl.textContent = buildSiteBannerText(data.text, endsAt);
+                            syncSiteBannerOffset(banner);
+                        }
+                    };
+                    const tickId = window.setInterval(tick, 60 * 1000);
+                    window.setTimeout(() => {
+                        window.clearInterval(tickId);
+                        removeSiteInfoBanner(banner);
+                    }, Math.min(msLeft + 250, 2147483647));
+                } else {
+                    removeSiteInfoBanner(banner);
+                }
+            }
         } catch (e) {
             console.warn('Не удалось загрузить баннер сайта:', e);
         }

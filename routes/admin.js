@@ -4747,7 +4747,13 @@ router.get('/settings/site-banner', adminAuth, requireFullAdmin, async (req, res
 
 router.put('/settings/site-banner', adminAuth, requireFullAdmin, [
   body('enabled').optional().isBoolean().withMessage('enabled должен быть boolean'),
-  body('text').optional({ values: 'null' }).isString().isLength({ max: 500 }).withMessage('Текст до 500 символов')
+  body('text').optional({ values: 'null' }).isString().isLength({ max: 500 }).withMessage('Текст до 500 символов'),
+  body('endsAt').optional({ values: 'null' }).custom((value) => {
+    if (value === null || value === '') return true;
+    if (typeof value !== 'string') throw new Error('endsAt должен быть строкой или null');
+    if (!Number.isFinite(Date.parse(value))) throw new Error('Некорректная дата окончания');
+    return true;
+  })
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -4757,7 +4763,8 @@ router.put('/settings/site-banner', adminAuth, requireFullAdmin, [
     const { saveSiteBanner } = require('../utils/siteBanner');
     const banner = await saveSiteBanner({
       enabled: req.body.enabled === true || req.body.enabled === 'true',
-      text: req.body.text
+      text: req.body.text,
+      endsAt: Object.prototype.hasOwnProperty.call(req.body, 'endsAt') ? req.body.endsAt : undefined
     });
     res.json({ message: 'Баннер сохранён', ...banner });
   } catch (error) {

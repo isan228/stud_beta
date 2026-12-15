@@ -17,8 +17,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Админ-панель - stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261214m">
-    <link rel="stylesheet" href="admin-styles.css?v=20261214m">
+    <link rel="stylesheet" href="styles.css?v=20261215a">
+    <link rel="stylesheet" href="admin-styles.css?v=20261215a">
     <link rel="stylesheet" href="admin-mail.css">
 </head>
 <body>
@@ -794,6 +794,18 @@
                             <label for="siteBannerText">Текст баннера</label>
                             <textarea id="siteBannerText" rows="3" maxlength="500" placeholder="На сайте возможны временные сбои из‑за технических работ. Спасибо за понимание."></textarea>
                             <small class="form-hint" style="display:block;margin-top:0.35rem;color:var(--text-muted);">До 500 символов</small>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1.25rem;">
+                            <label for="siteBannerEndsAt">До какого времени идут техработы</label>
+                            <input type="datetime-local" id="siteBannerEndsAt" style="max-width: 280px;">
+                            <small class="form-hint" style="display:block;margin-top:0.35rem;color:var(--text-muted);">После этого времени баннер сам исчезнет. Оставьте пустым — без автоснятия.</small>
+                            <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.65rem;">
+                                <button type="button" class="btn btn-secondary btn-sm" data-banner-until-hours="1">+1 час</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-banner-until-hours="3">+3 часа</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-banner-until-hours="6">+6 часов</button>
+                                <button type="button" class="btn btn-secondary btn-sm" id="siteBannerClearEndsAt">Сбросить срок</button>
+                            </div>
+                            <p id="siteBannerEndsHint" class="form-hint" style="display:block;margin-top:0.65rem;color:var(--text-muted);"></p>
                         </div>
                         <div class="form-group" style="margin-bottom: 1.5rem;">
                             <label>Превью</label>
@@ -2764,7 +2776,7 @@
 
     <div id="notification" class="notification"></div>
     <script src="question-image-form.js"></script>
-    <script src="admin.js?v=20261214m"></script>
+    <script src="admin.js?v=20261215a"></script>
     <script src="admin-mail.js"></script>
     <!-- app.js не нужен на странице админки, чтобы избежать конфликтов -->
 </body>

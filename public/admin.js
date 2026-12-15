@@ -4379,6 +4379,26 @@ function setupAdminEventListeners() {
     if (siteBannerText) {
         siteBannerText.addEventListener('input', syncSiteBannerPreview);
     }
+    const siteBannerEndsAt = document.getElementById('siteBannerEndsAt');
+    if (siteBannerEndsAt) {
+        siteBannerEndsAt.addEventListener('change', syncSiteBannerPreview);
+        siteBannerEndsAt.addEventListener('input', syncSiteBannerPreview);
+    }
+    document.querySelectorAll('[data-banner-until-hours]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const hours = Number(btn.getAttribute('data-banner-until-hours')) || 0;
+            if (!hours) return;
+            const until = new Date(Date.now() + hours * 60 * 60 * 1000);
+            const endsInput = document.getElementById('siteBannerEndsAt');
+            if (endsInput) endsInput.value = toDatetimeLocalValue(until);
+            syncSiteBannerPreview();
+        });
+    });
+    document.getElementById('siteBannerClearEndsAt')?.addEventListener('click', () => {
+        const endsInput = document.getElementById('siteBannerEndsAt');
+        if (endsInput) endsInput.value = '';
+        syncSiteBannerPreview();
+    });
 
     const saveLoginMethodsBtn = document.getElementById('saveLoginMethodsBtn');
     if (saveLoginMethodsBtn) {
@@ -4665,12 +4685,71 @@ async function saveDocumentsSettings() {
 const DEFAULT_SITE_BANNER_TEXT =
     'На сайте возможны временные сбои из‑за технических работ. Спасибо за понимание.';
 
+function toDatetimeLocalValue(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    if (!Number.isFinite(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatBannerEndsAt(isoOrLocal) {
+    if (!isoOrLocal) return '';
+    const d = new Date(isoOrLocal);
+    if (!Number.isFinite(d.getTime())) return '';
+    return d.toLocaleString('ru-RU', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+
+function formatBannerRemaining(isoOrLocal) {
+    if (!isoOrLocal) return '';
+    const ms = Date.parse(isoOrLocal) - Date.now();
+    if (!Number.isFinite(ms)) return '';
+    if (ms <= 0) return 'срок истёк — баннер скрыт на сайте';
+    const totalMin = Math.ceil(ms / 60000);
+    if (totalMin < 60) return `ещё около ${totalMin} мин.`;
+    const hours = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    if (hours < 48) {
+        return mins ? `ещё около ${hours} ч. ${mins} мин.` : `ещё около ${hours} ч.`;
+    }
+    const days = Math.ceil(hours / 24);
+    return `ещё около ${days} дн.`;
+}
+
+function buildSiteBannerDisplayText(baseText, endsAtValue) {
+    const text = String(baseText || '').trim() || DEFAULT_SITE_BANNER_TEXT;
+    if (!endsAtValue) return text;
+    const until = formatBannerEndsAt(endsAtValue);
+    const left = formatBannerRemaining(endsAtValue);
+    if (!until) return text;
+    const suffix = left ? ` До ${until} (${left}).` : ` До ${until}.`;
+    return `${text}${suffix}`;
+}
+
 function syncSiteBannerPreview() {
     const textEl = document.getElementById('siteBannerPreviewText');
     const input = document.getElementById('siteBannerText');
+    const endsInput = document.getElementById('siteBannerEndsAt');
+    const hint = document.getElementById('siteBannerEndsHint');
     if (!textEl) return;
-    const value = String(input?.value || '').trim() || DEFAULT_SITE_BANNER_TEXT;
-    textEl.textContent = value;
+    const endsAtValue = endsInput?.value || '';
+    textEl.textContent = buildSiteBannerDisplayText(input?.value, endsAtValue);
+    if (hint) {
+        if (!endsAtValue) {
+            hint.textContent = 'Срок не задан: баннер будет висеть, пока его не выключат вручную.';
+        } else {
+            const until = formatBannerEndsAt(endsAtValue);
+            const left = formatBannerRemaining(endsAtValue);
+            hint.textContent = until
+                ? `На сайте: до ${until}${left ? ` — ${left}` : ''}.`
+                : '';
+        }
+    }
 }
 
 async function loadSiteBannerSettings() {
@@ -4682,8 +4761,10 @@ async function loadSiteBannerSettings() {
         const data = await response.json();
         const enabled = document.getElementById('siteBannerEnabled');
         const text = document.getElementById('siteBannerText');
+        const endsAt = document.getElementById('siteBannerEndsAt');
         if (enabled) enabled.checked = !!data.enabled;
         if (text) text.value = data.text || DEFAULT_SITE_BANNER_TEXT;
+        if (endsAt) endsAt.value = data.endsAt ? toDatetimeLocalValue(data.endsAt) : '';
         syncSiteBannerPreview();
     } catch (error) {
         console.error('Ошибка загрузки баннера сайта:', error);
@@ -4693,6 +4774,12 @@ async function loadSiteBannerSettings() {
 async function saveSiteBannerSettings() {
     const enabled = document.getElementById('siteBannerEnabled')?.checked === true;
     const text = String(document.getElementById('siteBannerText')?.value || '').trim();
+    const endsLocal = String(document.getElementById('siteBannerEndsAt')?.value || '').trim();
+    const endsAt = endsLocal ? new Date(endsLocal).toISOString() : null;
+    if (endsLocal && !Number.isFinite(Date.parse(endsLocal))) {
+        showNotification('Некорректная дата окончания', 'error');
+        return;
+    }
     try {
         const response = await fetch(`${ADMIN_API_URL}/settings/site-banner`, {
             method: 'PUT',
@@ -4700,7 +4787,7 @@ async function saveSiteBannerSettings() {
                 'Content-Type': 'application/json',
                 ...adminAuthHeaders()
             },
-            body: JSON.stringify({ enabled, text })
+            body: JSON.stringify({ enabled, text, endsAt })
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -4710,8 +4797,15 @@ async function saveSiteBannerSettings() {
         if (document.getElementById('siteBannerText') && result.text) {
             document.getElementById('siteBannerText').value = result.text;
         }
+        const endsInput = document.getElementById('siteBannerEndsAt');
+        if (endsInput) {
+            endsInput.value = result.endsAt ? toDatetimeLocalValue(result.endsAt) : '';
+        }
         syncSiteBannerPreview();
-        showNotification('Баннер сохранён', 'success');
+        const note = result.active === false && enabled
+            ? 'Баннер сохранён, но сейчас скрыт: срок уже истёк'
+            : 'Баннер сохранён';
+        showNotification(note, 'success');
     } catch (error) {
         console.error('Ошибка сохранения баннера сайта:', error);
         showNotification('Ошибка соединения с сервером', 'error');

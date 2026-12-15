@@ -36,10 +36,16 @@ router.get('/docs', async (req, res) => {
 router.get('/site-banner', async (req, res) => {
   try {
     const banner = await getSiteBanner();
-    res.json(banner);
+    // Публично отдаём только активный баннер; срок окончания — для таймера на клиенте
+    res.json({
+      enabled: banner.active,
+      text: banner.text,
+      endsAt: banner.endsAt,
+      active: banner.active
+    });
   } catch (error) {
     console.error('Ошибка получения баннера сайта:', error);
-    res.json({ enabled: false, text: '' });
+    res.json({ enabled: false, text: '', endsAt: null, active: false });
   }
 });
 
