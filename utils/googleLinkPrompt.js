@@ -45,9 +45,6 @@ function isPromptWindowActive(window) {
  */
 async function shouldPromptGoogleLink(user) {
   if (!user || user.googleId) return false;
-  const { hasConfirmedGoogleLinkEmail } = require('./emailVerification');
-  // Уже подтвердили почту 4-значным кодом — она и есть привязанный аккаунт
-  if (await hasConfirmedGoogleLinkEmail(user)) return false;
   const window = await ensurePromptWindow();
   if (!isPromptWindowActive(window)) return false;
   const createdAt = user.createdAt ? new Date(user.createdAt).getTime() : 0;

@@ -286,12 +286,12 @@ router.post('/google/link/verify-code', [
 });
 
 /**
- * Привязка Google к уже авторизованному аккаунту.
- * Требует предварительное подтверждение email 4-значным кодом (emailProofToken).
+ * Привязка Google к уже авторизованному аккаунту:
+ * пользователь выбирает Google-аккаунт → он сразу привязывается,
+ * email в кабинете перезаписывается на почту Google.
  */
 router.post('/google/link', [
-  body('credential').notEmpty().withMessage('Google credential обязателен'),
-  body('emailProofToken').notEmpty().withMessage('Сначала подтвердите email кодом')
+  body('credential').notEmpty().withMessage('Google credential обязателен')
 ], require('../middleware/auth'), async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -305,7 +305,7 @@ router.post('/google/link', [
       findConflictingGoogleUser,
       googleConflictError
     } = require('../utils/googleAuth');
-    const { verifyEmailProof, normalizeEmail } = require('../utils/emailVerification');
+    const { normalizeEmail } = require('../utils/emailVerification');
     if (!(await getGoogleClientId())) {
       return res.status(503).json({ error: 'Вход через Google не настроен' });
     }
@@ -315,20 +315,11 @@ router.post('/google/link', [
       return res.status(401).json({ error: 'Пользователь не найден' });
     }
 
-    // Не сверяем с текущим email аккаунта — почта будет перезаписана на Google
-    const proof = verifyEmailProof(req.body.emailProofToken);
-    if (!proof.ok) {
-      return res.status(400).json({ error: proof.error || 'Подтвердите email кодом' });
-    }
-    if (proof.source !== 'google_link') {
-      return res.status(400).json({ error: 'Подтвердите email кодом для привязки Google' });
-    }
-
     const profile = await verifyGoogleIdToken(req.body.credential);
 
     if (user.googleId && user.googleId !== profile.googleId) {
       return res.status(409).json({
-        error: 'К этому аккаунту уже привязан другой Google. Сначала нельзя привязать второй.'
+        error: 'К этому аккаунту уже привязан другой Google.'
       });
     }
 
@@ -351,12 +342,6 @@ router.post('/google/link', [
         message: 'Google уже привязан',
         googleLinked: true,
         email: user.email
-      });
-    }
-
-    if (profile.email !== proof.email) {
-      return res.status(400).json({
-        error: `Войдите в Google с почтой ${proof.email} (той, что подтвердили кодом). Сейчас выбран аккаунт ${profile.email}.`
       });
     }
 
@@ -1119,11 +1104,7 @@ router.get('/me', require('../middleware/auth'), async (req, res) => {
     payload.telegramLinked = payload.telegramEnabled ? telegramCount > 0 : false;
 
     const { shouldPromptGoogleLink } = require('../utils/googleLinkPrompt');
-    const { hasConfirmedGoogleLinkEmail } = require('../utils/emailVerification');
-    const emailLinked = await hasConfirmedGoogleLinkEmail(user);
-    // Привязка: googleId или уже подтверждённая кодом почта Google
-    payload.googleLinked = !!user.googleId || emailLinked;
-    payload.googleIdLinked = !!user.googleId;
+    payload.googleLinked = !!user.googleId;
     payload.googleEnabled = !!loginMethods.google;
     payload.googleClientId = loginMethods.googleClientId || null;
     payload.googleLinkPrompt = await shouldPromptGoogleLink(user);
