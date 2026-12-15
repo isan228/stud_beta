@@ -1661,6 +1661,22 @@ router.post('/create-registration', [
       return res.status(400).json({ error: 'Пользователь с таким никнеймом (или очень похожим) уже существует' });
     }
 
+    // Google / Gmail не должны повторяться (в т.ч. алиасы Gmail)
+    {
+      const {
+        findConflictingGoogleUser,
+        googleConflictError
+      } = require('../utils/googleAuth');
+      const googleConflict = await findConflictingGoogleUser({
+        googleId: registrationData.googleId || null,
+        email: normalizedEmail
+      });
+      if (googleConflict) {
+        const err = googleConflictError(googleConflict);
+        return res.status(err.status).json({ error: err.message });
+      }
+    }
+
     // Обработка реферального кода (без скидки, только для начисления монет)
     let referralCode = null;
     let referrerId = null;

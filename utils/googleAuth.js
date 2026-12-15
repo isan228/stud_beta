@@ -100,6 +100,109 @@ async function verifyGoogleIdToken(idToken) {
   };
 }
 
+/**
+ * Канонический вид почты для проверки дублей.
+ * Для Gmail/Googlemail: без точек в локальной части и без +тега.
+ */
+function canonicalizeEmailForUniqueness(rawEmail) {
+  const email = String(rawEmail || '').trim().toLowerCase();
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return email;
+  let local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    const plus = local.indexOf('+');
+    if (plus >= 0) local = local.slice(0, plus);
+    local = local.replace(/\./g, '');
+    return `${local}@gmail.com`;
+  }
+  return email;
+}
+
+function emailsConflict(a, b) {
+  if (!a || !b) return false;
+  const na = String(a).trim().toLowerCase();
+  const nb = String(b).trim().toLowerCase();
+  if (na === nb) return true;
+  return canonicalizeEmailForUniqueness(na) === canonicalizeEmailForUniqueness(nb);
+}
+
+/**
+ * Google (googleId) и Gmail не должны повторяться у разных пользователей.
+ * excludeUserId — текущий пользователь при привязке.
+ * Для Gmail учитываются алиасы (точки и +tag).
+ */
+async function findConflictingGoogleUser({ googleId, email, excludeUserId = null }) {
+  const { Op } = require('sequelize');
+  const sequelize = require('../config/database');
+  const { User } = require('../models');
+
+  if (googleId) {
+    const byGoogle = await User.findOne({
+      where: {
+        googleId: String(googleId),
+        ...(excludeUserId != null ? { id: { [Op.ne]: excludeUserId } } : {})
+      },
+      attributes: ['id', 'email', 'username', 'googleId']
+    });
+    if (byGoogle) {
+      return { user: byGoogle, reason: 'googleId' };
+    }
+  }
+
+  const normalized = String(email || '').trim().toLowerCase();
+  if (!normalized) return null;
+
+  const canonical = canonicalizeEmailForUniqueness(normalized);
+  const gmailLocal = canonical.endsWith('@gmail.com')
+    ? canonical.slice(0, -'@gmail.com'.length)
+    : null;
+
+  const { QueryTypes } = require('sequelize');
+  const rows = await sequelize.query(
+    `
+    SELECT id, email, username, "googleId"
+    FROM "Users"
+    WHERE (:excludeId::int IS NULL OR id <> :excludeId)
+      AND (
+        lower(email) = :email
+        OR (
+          :gmailLocal::text IS NOT NULL
+          AND lower(split_part(email, '@', 2)) IN ('gmail.com', 'googlemail.com')
+          AND replace(split_part(split_part(lower(email), '@', 1), '+', 1), '.', '') = :gmailLocal
+        )
+      )
+    LIMIT 1
+    `,
+    {
+      replacements: {
+        excludeId: excludeUserId != null ? Number(excludeUserId) : null,
+        email: normalized,
+        gmailLocal
+      },
+      type: QueryTypes.SELECT
+    }
+  );
+
+  if (rows && rows[0]) {
+    return { user: rows[0], reason: 'email' };
+  }
+
+  return null;
+}
+
+function googleConflictError(conflict) {
+  if (!conflict) return null;
+  if (conflict.reason === 'googleId') {
+    const err = new Error('Этот Google-аккаунт уже привязан к другому пользователю stud.kg');
+    err.status = 409;
+    return err;
+  }
+  const err = new Error('Эта Gmail/почта Google уже используется другим аккаунтом stud.kg');
+  err.status = 409;
+  return err;
+}
+
 module.exports = {
   SETTING_KEY,
   getGoogleClientIdFromEnv,
@@ -107,5 +210,9 @@ module.exports = {
   saveGoogleClientId,
   invalidateGoogleClientIdCache,
   isGoogleAuthEnabled,
-  verifyGoogleIdToken
+  verifyGoogleIdToken,
+  canonicalizeEmailForUniqueness,
+  emailsConflict,
+  findConflictingGoogleUser,
+  googleConflictError
 };

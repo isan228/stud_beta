@@ -168,24 +168,51 @@ router.post('/google', [
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { verifyGoogleIdToken } = require('../utils/googleAuth');
+    const {
+      verifyGoogleIdToken,
+      findConflictingGoogleUser,
+      googleConflictError
+    } = require('../utils/googleAuth');
     const { signEmailProof } = require('../utils/emailVerification');
     const profile = await verifyGoogleIdToken(req.body.credential);
 
     let user = await User.findOne({ where: { googleId: profile.googleId } });
     if (!user) {
-      user = await User.findOne({
-        where: { email: { [Op.iLike]: profile.email } }
+      // Тот же Gmail без googleId — можно привязать при входе, если не занят другим
+      const byEmail = await findConflictingGoogleUser({
+        googleId: null,
+        email: profile.email
       });
-      if (user && !user.googleId) {
-        user.googleId = profile.googleId;
-        user.emailVerified = true;
-        await user.save();
+      if (byEmail?.user) {
+        const existing = await User.findByPk(byEmail.user.id);
+        if (existing && !existing.googleId) {
+          existing.googleId = profile.googleId;
+          existing.email = profile.email;
+          existing.emailVerified = true;
+          await existing.save();
+          user = existing;
+        } else if (existing?.googleId && existing.googleId !== profile.googleId) {
+          return res.status(409).json({
+            error: 'Эта Gmail/почта уже занята другим Google-аккаунтом на stud.kg'
+          });
+        } else {
+          user = existing;
+        }
       }
     }
 
     if (user) {
       return completeLogin(req, res, user, 'google');
+    }
+
+    // На регистрации тот же Google/Gmail тоже нельзя продублировать
+    const conflict = await findConflictingGoogleUser({
+      googleId: profile.googleId,
+      email: profile.email
+    });
+    if (conflict) {
+      const err = googleConflictError(conflict);
+      return res.status(err.status).json({ error: err.message });
     }
 
     const suggestedUsername = String(profile.name || profile.email.split('@')[0] || 'user')
@@ -270,7 +297,12 @@ router.post('/google/link', [
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { verifyGoogleIdToken, getGoogleClientId } = require('../utils/googleAuth');
+    const {
+      verifyGoogleIdToken,
+      getGoogleClientId,
+      findConflictingGoogleUser,
+      googleConflictError
+    } = require('../utils/googleAuth');
     const { verifyEmailProof, normalizeEmail } = require('../utils/emailVerification');
     if (!(await getGoogleClientId())) {
       return res.status(503).json({ error: 'Вход через Google не настроен' });
@@ -292,8 +324,23 @@ router.post('/google/link', [
 
     const profile = await verifyGoogleIdToken(req.body.credential);
 
+    if (user.googleId && user.googleId !== profile.googleId) {
+      return res.status(409).json({
+        error: 'К этому аккаунту уже привязан другой Google. Сначала нельзя привязать второй.'
+      });
+    }
+
     if (user.googleId && user.googleId === profile.googleId) {
       if (normalizeEmail(user.email) !== profile.email) {
+        const emailConflict = await findConflictingGoogleUser({
+          googleId: null,
+          email: profile.email,
+          excludeUserId: user.id
+        });
+        if (emailConflict) {
+          const err = googleConflictError(emailConflict);
+          return res.status(err.status).json({ error: err.message });
+        }
         user.email = profile.email;
         user.emailVerified = true;
         await user.save();
@@ -311,24 +358,14 @@ router.post('/google/link', [
       });
     }
 
-    const takenGoogle = await User.findOne({
-      where: {
-        googleId: profile.googleId,
-        id: { [Op.ne]: user.id }
-      }
+    const conflict = await findConflictingGoogleUser({
+      googleId: profile.googleId,
+      email: profile.email,
+      excludeUserId: user.id
     });
-    if (takenGoogle) {
-      return res.status(409).json({ error: 'Этот Google-аккаунт уже привязан к другому пользователю' });
-    }
-
-    const takenEmail = await User.findOne({
-      where: {
-        email: { [Op.iLike]: profile.email },
-        id: { [Op.ne]: user.id }
-      }
-    });
-    if (takenEmail) {
-      return res.status(409).json({ error: 'Эта почта Google уже используется другим аккаунтом stud.kg' });
+    if (conflict) {
+      const err = googleConflictError(conflict);
+      return res.status(err.status).json({ error: err.message });
     }
 
     user.googleId = profile.googleId;

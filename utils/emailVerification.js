@@ -187,17 +187,14 @@ async function sendGoogleLinkEmailCode(user, rawEmail) {
     throw err;
   }
 
-  const takenByOther = await User.findOne({
-    where: {
-      email: { [Op.iLike]: email },
-      id: { [Op.ne]: user.id }
-    },
-    attributes: ['id']
+  const { findConflictingGoogleUser, googleConflictError } = require('./googleAuth');
+  const conflict = await findConflictingGoogleUser({
+    googleId: null,
+    email,
+    excludeUserId: user.id
   });
-  if (takenByOther) {
-    const err = new Error('Эта почта уже занята другим аккаунтом stud.kg');
-    err.status = 400;
-    throw err;
+  if (conflict) {
+    throw googleConflictError(conflict);
   }
 
   const latest = await EmailVerification.findOne({
@@ -259,17 +256,14 @@ async function verifyGoogleLinkEmailCode(user, rawEmail, rawCode) {
     throw err;
   }
 
-  const takenByOther = await User.findOne({
-    where: {
-      email: { [Op.iLike]: email },
-      id: { [Op.ne]: user.id }
-    },
-    attributes: ['id']
+  const { findConflictingGoogleUser, googleConflictError } = require('./googleAuth');
+  const conflict = await findConflictingGoogleUser({
+    googleId: null,
+    email,
+    excludeUserId: user.id
   });
-  if (takenByOther) {
-    const err = new Error('Эта почта уже занята другим аккаунтом stud.kg');
-    err.status = 400;
-    throw err;
+  if (conflict) {
+    throw googleConflictError(conflict);
   }
 
   const code = String(rawCode || '').trim();
