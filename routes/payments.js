@@ -124,6 +124,56 @@ router.post('/validate-promo', [
 });
 
 /**
+ * Единая проверка: промокод (скидка) или реферальный код.
+ * Сначала ищем промокод, иначе — рефералку.
+ * POST /api/payments/validate-code
+ */
+router.post('/validate-code', [
+  body('code').trim().isLength({ min: 3, max: 64 }).withMessage('Некорректный код')
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const code = String(req.body.code || '').trim().toUpperCase();
+    const { promo, error: promoError } = await resolvePromoCode(code);
+    if (promo) {
+      return res.json({
+        valid: true,
+        type: 'promo',
+        code: promo.code,
+        discountPercent: promo.discountPercent
+      });
+    }
+
+    const referrer = await User.findOne({
+      where: { referralCode: code },
+      attributes: ['id', 'username', 'referralCode']
+    });
+    if (referrer) {
+      return res.json({
+        valid: true,
+        type: 'referral',
+        code: referrer.referralCode,
+        referrerUsername: referrer.username || null
+      });
+    }
+
+    // Если промокод есть, но недействителен — покажем эту ошибку, а не «не найден»
+    if (promoError && promoError !== 'Промокод не найден') {
+      return res.status(400).json({ error: promoError });
+    }
+
+    return res.status(400).json({ error: 'Код не найден' });
+  } catch (error) {
+    console.error('Error validating code:', error);
+    return res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+/**
  * Webhook для обработки callback от Finik
  * POST /api/payments/webhook
  * 
