@@ -902,7 +902,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.error || data.errors?.[0]?.msg || 'Не удалось отправить код');
             confirmedEmail = data.email || email;
-            codeHint.textContent = `Код отправлен на ${confirmedEmail}`;
+            codeHint.textContent = `Код отправлен на ${confirmedEmail}. Если письма нет во «Входящих» — откройте «Спам» и нажмите «Не спам».`;
             stepEmail.hidden = true;
             stepCode.hidden = false;
             codeInput.value = '';

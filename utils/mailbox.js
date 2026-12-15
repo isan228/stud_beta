@@ -559,19 +559,39 @@ function textToHtml(text) {
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111;">${body}</div>`;
 }
 
-async function sendMail(accountId, { to, cc, bcc, subject, text, inReplyTo, references, attachments = [], replyToUid, replyFolder }) {
+async function sendMail(accountId, {
+  to,
+  cc,
+  bcc,
+  subject,
+  text,
+  html,
+  headers,
+  replyTo,
+  fromName,
+  inReplyTo,
+  references,
+  attachments = [],
+  replyToUid,
+  replyFolder
+}) {
   const account = await getAccount(accountId);
   const cfg = mailConfig();
   if (!String(to || '').trim()) throw httpError(400, 'Укажите получателя');
 
   const mail = {
-    from: { name: account.fromName, address: account.email },
+    from: {
+      name: String(fromName || account.fromName || cfg.fromName || 'stud.kg').trim(),
+      address: account.email
+    },
     to,
     cc: cc || undefined,
     bcc: bcc || undefined,
+    replyTo: replyTo || account.email,
     subject: subject || '(без темы)',
     text: text || '',
-    html: textToHtml(text || ''),
+    html: html || textToHtml(text || ''),
+    headers: headers || undefined,
     inReplyTo: inReplyTo || undefined,
     references: references || undefined,
     attachments,
@@ -641,6 +661,82 @@ async function unreadSummary() {
   }));
 }
 
+/**
+ * Транзакционное письмо с 4-значным кодом (без слов Google — меньше спама).
+ */
+async function sendVerificationCodeMail({ to, code, purpose = 'confirm' }) {
+  const safeCode = String(code || '').trim();
+  const site = 'https://stud.kg';
+  const subject = 'Код подтверждения stud.kg';
+  const purposeLine = purpose === 'google_link'
+    ? 'Вы подтвердили смену email в личном кабинете stud.kg.'
+    : 'Вы подтвердили email при регистрации на stud.kg.';
+
+  const text =
+    `Здравствуйте!\n\n` +
+    `${purposeLine}\n\n` +
+    `Ваш код: ${safeCode}\n\n` +
+    `Код действует 15 минут.\n` +
+    `Сайт: ${site}\n\n` +
+    `Если это были не вы — просто удалите письмо.\n\n` +
+    `С уважением,\nкоманда stud.kg\n${site}\n`;
+
+  const html = `<!DOCTYPE html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f4f6f8;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f6f8;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
+        <tr><td style="padding:20px 24px;background:#0f766e;color:#fff;font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;">stud.kg</td></tr>
+        <tr><td style="padding:24px;font-family:Arial,Helvetica,sans-serif;color:#111827;font-size:15px;line-height:1.55;">
+          <p style="margin:0 0 12px;">Здравствуйте!</p>
+          <p style="margin:0 0 16px;">${escapeHtml(purposeLine)}</p>
+          <p style="margin:0 0 8px;color:#4b5563;font-size:13px;">Ваш код подтверждения:</p>
+          <p style="margin:0 0 16px;font-size:32px;letter-spacing:0.35em;font-weight:700;color:#0f766e;">${escapeHtml(safeCode)}</p>
+          <p style="margin:0 0 12px;color:#4b5563;font-size:13px;">Код действует 15 минут.</p>
+          <p style="margin:0;color:#6b7280;font-size:12px;">Если это были не вы — просто удалите письмо.</p>
+        </td></tr>
+        <tr><td style="padding:14px 24px;background:#f9fafb;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;">
+          <a href="${site}" style="color:#0f766e;text-decoration:none;">${site}</a> · support@stud.kg
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  const headers = {
+    'X-Auto-Response-Suppress': 'All',
+    'X-Entity-Ref-ID': crypto.randomUUID(),
+    'List-Unsubscribe': `<mailto:support@stud.kg?subject=unsubscribe>, <${site}/contact>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
+  };
+
+  try {
+    return await sendMail('support', {
+      to,
+      subject,
+      text,
+      html,
+      headers,
+      fromName: 'stud.kg',
+      replyTo: 'support@stud.kg'
+    });
+  } catch (primaryErr) {
+    console.error('sendVerificationCodeMail via support failed:', primaryErr.message);
+    return sendMail('noreply', {
+      to,
+      subject,
+      text,
+      html,
+      headers,
+      fromName: 'stud.kg',
+      replyTo: 'support@stud.kg'
+    });
+  }
+}
+
 module.exports = {
   listAccounts,
   publicAccount,
@@ -654,5 +750,6 @@ module.exports = {
   updateFlags,
   deleteMessage,
   sendMail,
+  sendVerificationCodeMail,
   unreadSummary
 };

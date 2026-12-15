@@ -465,7 +465,7 @@
     </footer>
 
     <div id="notification" class="notification"></div>
-    <script defer src="app.js?v=20261215j"></script>
+    <script defer src="app.js?v=20261215k"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             initTheme();
@@ -617,7 +617,7 @@
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) throw new Error(data.error || data.errors?.[0]?.msg || 'Не удалось отправить код');
                 confirmedEmail = data.email || email;
-                statusText.textContent = `Код отправлен на ${confirmedEmail}`;
+                statusText.textContent = `Код отправлен на ${confirmedEmail}. Если нет во «Входящих» — проверьте «Спам» и отметьте «Не спам».`;
                 stepEmail.hidden = true;
                 stepCode.hidden = false;
                 stepGoogle.hidden = true;

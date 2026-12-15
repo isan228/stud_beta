@@ -98,21 +98,9 @@ async function sendRegisterEmailCode(rawEmail) {
     expiresAt
   });
 
-  const { sendMail } = require('./mailbox');
-  const text =
-    `Здравствуйте!\n\n` +
-    `Ваш код подтверждения на stud.kg: ${code}\n\n` +
-    `Код действует 15 минут.\n` +
-    `Если вы не регистрировались на https://stud.kg — просто проигнорируйте это письмо.\n\n` +
-    `— команда stud.kg`;
-
   try {
-    // support@ обычно лучше доставляется, чем noreply@
-    await sendMail('support', {
-      to: email,
-      subject: 'Код подтверждения stud.kg',
-      text
-    });
+    const { sendVerificationCodeMail } = require('./mailbox');
+    await sendVerificationCodeMail({ to: email, code, purpose: 'register' });
   } catch (mailErr) {
     console.error('Ошибка отправки кода на email:', mailErr);
     const err = new Error(
@@ -224,25 +212,14 @@ async function sendGoogleLinkEmailCode(user, rawEmail) {
     expiresAt
   });
 
-  const { sendMail } = require('./mailbox');
-  const text =
-    `Здравствуйте!\n\n` +
-    `Код для привязки почты Google на stud.kg: ${code}\n\n` +
-    `После подтверждения эта почта (${email}) станет основной в личном кабинете.\n` +
-    `Код действует 15 минут.\n` +
-    `Если вы не запрашивали привязку на https://stud.kg — проигнорируйте письмо.\n\n` +
-    `— команда stud.kg`;
-
   try {
-    await sendMail('support', {
-      to: email,
-      subject: 'Привязка Google на stud.kg — код подтверждения',
-      text
-    });
+    const { sendVerificationCodeMail } = require('./mailbox');
+    // Без слова «Google» в теме/тексте — иначе Gmail часто кладёт в спам как фишинг
+    await sendVerificationCodeMail({ to: email, code, purpose: 'google_link' });
   } catch (mailErr) {
     console.error('Ошибка отправки кода google_link:', mailErr);
     const err = new Error(
-      mailErr.message || 'Не удалось отправить письмо. Проверьте почту или попробуйте позже.'
+      mailErr.message || 'Не удалось отправить письмо. Проверьте почту или папку «Спам».'
     );
     err.status = 503;
     throw err;
