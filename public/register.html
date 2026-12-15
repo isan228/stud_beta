@@ -793,6 +793,11 @@
                 <!-- ── Step 1: profile ── -->
                 <div class="auth-section active" id="reg-step-1">
 
+                    <div id="regGoogleWrap" style="margin-bottom:1rem;display:none;">
+                        <div id="regGoogleBtn" style="display:flex;justify-content:center;"></div>
+                        <div class="faceid-divider" style="margin:1rem 0;">или заполните вручную</div>
+                    </div>
+
                     <div class="auth-field">
                         <label for="regUsername">Никнейм</label>
                         <div class="auth-field-input">
@@ -843,6 +848,35 @@
                     </div>
 
                     <p class="auth-bottom-link">Уже есть аккаунт? <a href="/login">Войти</a></p>
+                </div>
+
+                <!-- ── Email code ── -->
+                <div class="auth-section" id="reg-step-email">
+                    <div class="auth-field">
+                        <label for="regEmailCode">Код из письма</label>
+                        <p style="margin:0 0 0.75rem;font-size:0.9rem;color:var(--text-secondary);">
+                            Мы отправили 4-значный код на <strong id="regEmailCodeTarget"></strong>
+                        </p>
+                        <div class="auth-field-input">
+                            <input
+                                type="text"
+                                id="regEmailCode"
+                                inputmode="numeric"
+                                autocomplete="one-time-code"
+                                maxlength="4"
+                                pattern="\d{4}"
+                                placeholder="••••"
+                                style="letter-spacing:0.35em;text-align:center;font-size:1.35rem;font-weight:700;"
+                            >
+                        </div>
+                        <span class="field-error-msg" id="err-email-code"></span>
+                        <small id="regEmailCodeHint" style="display:block;margin-top:0.5rem;color:var(--text-muted);"></small>
+                    </div>
+                    <div class="auth-btns" style="display:flex;flex-wrap:wrap;gap:0.65rem;">
+                        <button type="button" class="auth-submit" id="verifyEmailCodeBtn" style="flex:1;">Подтвердить</button>
+                        <button type="button" class="btn btn-secondary" id="resendEmailCodeBtn">Отправить снова</button>
+                        <button type="button" class="btn btn-secondary" id="backTo1FromEmailBtn">← Назад</button>
+                    </div>
                 </div>
 
                 <!-- ── Step 2: password ── -->
@@ -1001,6 +1035,9 @@
     let referralCode = null; // из ?ref= или распознанный реферальный код
     let unifiedCodeType = null; // 'promo' | 'referral' | null
     let unifiedCodeValue = null;
+    let emailProofToken = null;
+    let googleId = null;
+    let emailCodeCooldownTimer = null;
     let currentStep = 1;
     let selectedRegPlan = null; // { months, price, title }
     let selectedRegProgram = 'university'; // university | usmle
@@ -1102,24 +1139,136 @@
 
     function setStep(n) {
         currentStep = n;
+        const visualStep = n === 'email' ? 1 : Number(n);
 
         document.querySelectorAll('.auth-section').forEach(s => s.classList.remove('active'));
-        document.getElementById('reg-step-' + n).classList.add('active');
+        const sectionId = n === 'email' ? 'reg-step-email' : ('reg-step-' + n);
+        document.getElementById(sectionId)?.classList.add('active');
 
         [1, 2, 3].forEach(i => {
             const ind = document.getElementById('step-indicator-' + i);
+            if (!ind) return;
             ind.classList.remove('active', 'done');
-            if (i < n) ind.classList.add('done');
-            else if (i === n) ind.classList.add('active');
+            if (i < visualStep) ind.classList.add('done');
+            else if (i === visualStep) ind.classList.add('active');
 
             if (i < 3) {
                 const line = document.getElementById('line-' + i + '-' + (i + 1));
-                if (i < n) line.classList.add('done');
+                if (!line) return;
+                if (i < visualStep) line.classList.add('done');
                 else line.classList.remove('done');
             }
         });
 
         window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function startEmailCodeCooldown(sec) {
+        const btn = document.getElementById('resendEmailCodeBtn');
+        const hint = document.getElementById('regEmailCodeHint');
+        let left = Math.max(0, Number(sec) || 60);
+        if (emailCodeCooldownTimer) clearInterval(emailCodeCooldownTimer);
+        const tick = () => {
+            if (btn) {
+                btn.disabled = left > 0;
+                btn.textContent = left > 0 ? `Повтор через ${left}с` : 'Отправить снова';
+            }
+            if (hint && left > 0) hint.textContent = `Можно запросить новый код через ${left} сек.`;
+            if (left <= 0) {
+                clearInterval(emailCodeCooldownTimer);
+                emailCodeCooldownTimer = null;
+                if (hint) hint.textContent = 'Не пришло письмо? Проверьте «Спам» или запросите код снова.';
+            }
+            left -= 1;
+        };
+        tick();
+        emailCodeCooldownTimer = setInterval(tick, 1000);
+    }
+
+    async function sendRegisterEmailCode() {
+        const email = document.getElementById('regEmail').value.trim();
+        const res = await fetch('/api/auth/email/send-code', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || data.errors?.[0]?.msg || 'Не удалось отправить код');
+        document.getElementById('regEmailCodeTarget').textContent = data.email || email;
+        startEmailCodeCooldown(data.resendInSec || 60);
+        return data;
+    }
+
+    async function handleGoogleCredential(response) {
+        try {
+            const res = await fetch('/api/auth/google', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ credential: response.credential })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                if (typeof showNotification === 'function') showNotification(data.error || 'Ошибка Google', 'error');
+                return;
+            }
+            if (data.token) {
+                localStorage.setItem('token', data.token);
+                if (typeof showNotification === 'function') showNotification('Вход выполнен', 'success');
+                window.location.href = '/profile';
+                return;
+            }
+            if (data.needsRegistration) {
+                emailProofToken = data.emailProofToken;
+                googleId = data.googleId || null;
+                const emailInput = document.getElementById('regEmail');
+                const userInput = document.getElementById('regUsername');
+                if (emailInput) {
+                    emailInput.value = data.email || '';
+                    emailInput.readOnly = true;
+                }
+                if (userInput && !userInput.value.trim() && data.suggestedUsername) {
+                    userInput.value = data.suggestedUsername;
+                }
+                if (typeof showNotification === 'function') {
+                    showNotification('Google подтверждён. Выберите университет и продолжите.', 'success');
+                }
+            }
+        } catch (e) {
+            if (typeof showNotification === 'function') showNotification('Ошибка соединения с Google', 'error');
+        }
+    }
+
+    async function initGoogleRegisterButton() {
+        try {
+            const res = await fetch('/api/auth/google/config');
+            const cfg = await res.json().catch(() => ({}));
+            if (!cfg.enabled || !cfg.clientId) return;
+            const wrap = document.getElementById('regGoogleWrap');
+            if (wrap) wrap.style.display = '';
+            await new Promise((resolve, reject) => {
+                if (window.google?.accounts?.id) return resolve();
+                const s = document.createElement('script');
+                s.src = 'https://accounts.google.com/gsi/client';
+                s.async = true;
+                s.onload = resolve;
+                s.onerror = reject;
+                document.head.appendChild(s);
+            });
+            window.google.accounts.id.initialize({
+                client_id: cfg.clientId,
+                callback: handleGoogleCredential,
+                ux_mode: 'popup'
+            });
+            window.google.accounts.id.renderButton(document.getElementById('regGoogleBtn'), {
+                theme: 'outline',
+                size: 'large',
+                width: 320,
+                text: 'continue_with',
+                locale: 'ru'
+            });
+        } catch (e) {
+            console.warn('Google Sign-In недоступен', e);
+        }
     }
 
     function showFieldError(id, msg) {
@@ -1294,7 +1443,7 @@
 
     /* ──────────────── step navigation ──────────────── */
 
-    document.getElementById('toStep2Btn').addEventListener('click', () => {
+    document.getElementById('toStep2Btn').addEventListener('click', async () => {
         clearFieldErrors();
         const username = document.getElementById('regUsername').value.trim();
         const email = document.getElementById('regEmail').value.trim();
@@ -1316,16 +1465,81 @@
             document.getElementById('regUniversity').classList.add('input-error');
             ok = false;
         }
-        if (ok) setStep(2);
+        if (!ok) return;
+
+        // Уже подтверждён через Google — сразу к паролю (можно пропустить)
+        if (emailProofToken && googleId) {
+            setStep(2);
+            return;
+        }
+
+        const btn = document.getElementById('toStep2Btn');
+        btn.disabled = true;
+        try {
+            emailProofToken = null;
+            await sendRegisterEmailCode();
+            document.getElementById('regEmailCode').value = '';
+            setStep('email');
+        } catch (e) {
+            showFieldError('err-email', e.message || 'Не удалось отправить код');
+            if (typeof showNotification === 'function') showNotification(e.message || 'Ошибка отправки кода', 'error');
+        } finally {
+            btn.disabled = false;
+        }
     });
 
     document.getElementById('backTo1Btn').addEventListener('click', () => setStep(1));
+    document.getElementById('backTo1FromEmailBtn')?.addEventListener('click', () => setStep(1));
+
+    document.getElementById('verifyEmailCodeBtn')?.addEventListener('click', async () => {
+        clearFieldErrors();
+        const email = document.getElementById('regEmail').value.trim();
+        const code = document.getElementById('regEmailCode').value.trim();
+        if (!/^\d{4}$/.test(code)) {
+            showFieldError('err-email-code', 'Введите 4-значный код');
+            return;
+        }
+        const btn = document.getElementById('verifyEmailCodeBtn');
+        btn.disabled = true;
+        try {
+            const res = await fetch('/api/auth/email/verify-code', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, code })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Неверный код');
+            emailProofToken = data.emailProofToken;
+            googleId = null;
+            if (typeof showNotification === 'function') showNotification('Email подтверждён', 'success');
+            setStep(2);
+        } catch (e) {
+            showFieldError('err-email-code', e.message || 'Неверный код');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    document.getElementById('resendEmailCodeBtn')?.addEventListener('click', async () => {
+        try {
+            await sendRegisterEmailCode();
+            if (typeof showNotification === 'function') showNotification('Код отправлен повторно', 'success');
+        } catch (e) {
+            if (typeof showNotification === 'function') showNotification(e.message || 'Ошибка', 'error');
+        }
+    });
 
     document.getElementById('toStep3Btn').addEventListener('click', () => {
         clearFieldErrors();
         const password = document.getElementById('regPassword').value;
         const confirm = document.getElementById('regConfirmPassword').value;
         let ok = true;
+
+        // Через Google пароль необязателен
+        if (googleId && emailProofToken && !password) {
+            setStep(3);
+            return;
+        }
 
         if (!password || password.length < 6) {
             showFieldError('err-password', 'Пароль должен быть не менее 6 символов');
@@ -1473,7 +1687,12 @@
         const universityId = document.getElementById('regUniversity').value;
         const password = document.getElementById('regPassword').value;
         const confirmPassword = document.getElementById('regConfirmPassword').value;
-        if (password !== confirmPassword) {
+        if (!emailProofToken) {
+            if (typeof showNotification === 'function') showNotification('Сначала подтвердите email', 'error');
+            setStep('email');
+            return;
+        }
+        if (!(googleId && !password) && password !== confirmPassword) {
             if (typeof showNotification === 'function') showNotification('Пароли не совпадают', 'error');
             return;
         }
@@ -1491,14 +1710,16 @@
         try {
             const payload = {
                 description: `Регистрация stud.kg · ${selectedRegProgram === 'usmle' ? 'USMLE' : 'университет'} · ${selectedRegPlan.title || (selectedRegPlan.months + ' мес.')}`,
+                emailProofToken,
                 registrationData: {
                     username,
                     email,
-                    password,
+                    password: password || undefined,
                     universityId: parseInt(universityId, 10),
                     programType: selectedRegProgram,
                     subscription: { type: String(selectedRegPlan.months) },
-                    faceEnrollToken: faceEnrollToken || undefined
+                    faceEnrollToken: faceEnrollToken || undefined,
+                    googleId: googleId || undefined
                 }
             };
             if (unifiedCodeType === 'referral' && (referralCode || unifiedCodeValue)) {
@@ -1515,6 +1736,10 @@
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
                 if (data.code === 'FACE_ENROLL_EXPIRED') setFaceEnrolled(null);
+                if (data.code === 'EMAIL_NOT_VERIFIED') {
+                    emailProofToken = null;
+                    setStep('email');
+                }
                 const msg = data.error || data.errors?.[0]?.msg || 'Ошибка создания оплаты';
                 if (typeof showNotification === 'function') showNotification(msg, 'error');
                 const errPromo = document.getElementById('err-promo');
@@ -1549,6 +1774,25 @@
         loadUniversitiesForRegister();
         applyReferralLock();
         applyFaceRegistrationSetting();
+        initGoogleRegisterButton();
+        try {
+            const raw = sessionStorage.getItem('googleReg');
+            if (raw) {
+                sessionStorage.removeItem('googleReg');
+                const data = JSON.parse(raw);
+                if (data?.emailProofToken) {
+                    emailProofToken = data.emailProofToken;
+                    googleId = data.googleId || null;
+                    const emailInput = document.getElementById('regEmail');
+                    const userInput = document.getElementById('regUsername');
+                    if (emailInput) {
+                        emailInput.value = data.email || '';
+                        emailInput.readOnly = true;
+                    }
+                    if (userInput && data.suggestedUsername) userInput.value = data.suggestedUsername;
+                }
+            }
+        } catch (_) { /* ignore */ }
         if (window.StudFaceId && StudFaceId.isSupported()) {
             StudFaceId.preload();
         }

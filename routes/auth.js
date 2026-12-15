@@ -59,18 +59,22 @@ function getClientIp(req) {
 
 async function getPublicLoginMethods() {
   const methods = await getLoginMethods();
+  const { isGoogleAuthEnabled, getGoogleClientId } = require('../utils/googleAuth');
   return {
     password: methods.password,
     face: methods.face,
     faceStepUp: methods.faceStepUp,
-    telegram: methods.telegram && telegramBot.isEnabled()
+    telegram: methods.telegram && telegramBot.isEnabled(),
+    google: isGoogleAuthEnabled(),
+    googleClientId: isGoogleAuthEnabled() ? getGoogleClientId() : null
   };
 }
 
 const METHOD_DISABLED_MESSAGES = {
   password: 'Вход по паролю отключён. Войдите по лицу или по коду из Telegram.',
   face: 'Face ID отключён администратором.',
-  telegram: 'Вход через Telegram отключён.'
+  telegram: 'Вход через Telegram отключён.',
+  google: 'Вход через Google отключён.'
 };
 
 /** Отвечает 403 и возвращает true, если способ входа выключен в админке. */
@@ -87,6 +91,119 @@ router.get('/login-methods', async (req, res) => {
   } catch (error) {
     console.error('Ошибка получения способов входа:', error);
     res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+router.get('/google/config', async (req, res) => {
+  try {
+    const { isGoogleAuthEnabled, getGoogleClientId } = require('../utils/googleAuth');
+    res.json({
+      enabled: isGoogleAuthEnabled(),
+      clientId: isGoogleAuthEnabled() ? getGoogleClientId() : null
+    });
+  } catch (error) {
+    res.json({ enabled: false, clientId: null });
+  }
+});
+
+/** Отправить 4-значный код на email при регистрации */
+router.post('/email/send-code', [
+  body('email').isEmail().withMessage('Некорректный email')
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    const { sendRegisterEmailCode } = require('../utils/emailVerification');
+    const result = await sendRegisterEmailCode(req.body.email);
+    res.json({
+      message: 'Код отправлен на почту',
+      email: result.email,
+      expiresInSec: result.expiresInSec,
+      resendInSec: result.resendInSec
+    });
+  } catch (error) {
+    console.error('Ошибка send-code:', error);
+    res.status(error.status || 500).json({ error: error.message || 'Ошибка сервера' });
+  }
+});
+
+/** Проверить код и получить emailProofToken */
+router.post('/email/verify-code', [
+  body('email').isEmail().withMessage('Некорректный email'),
+  body('code').trim().isLength({ min: 4, max: 4 }).withMessage('Введите 4-значный код')
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    const { verifyRegisterEmailCode } = require('../utils/emailVerification');
+    const result = await verifyRegisterEmailCode(req.body.email, req.body.code);
+    res.json({
+      message: 'Email подтверждён',
+      email: result.email,
+      emailProofToken: result.emailProofToken
+    });
+  } catch (error) {
+    console.error('Ошибка verify-code:', error);
+    res.status(error.status || 500).json({ error: error.message || 'Ошибка сервера' });
+  }
+});
+
+/**
+ * Вход / старт регистрации через Google ID token.
+ * Если пользователь есть — логин; иначе — emailProofToken для регистрации.
+ */
+router.post('/google', [
+  body('credential').notEmpty().withMessage('Google credential обязателен')
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const { verifyGoogleIdToken } = require('../utils/googleAuth');
+    const { signEmailProof } = require('../utils/emailVerification');
+    const profile = await verifyGoogleIdToken(req.body.credential);
+
+    let user = await User.findOne({ where: { googleId: profile.googleId } });
+    if (!user) {
+      user = await User.findOne({
+        where: { email: { [Op.iLike]: profile.email } }
+      });
+      if (user && !user.googleId) {
+        user.googleId = profile.googleId;
+        user.emailVerified = true;
+        await user.save();
+      }
+    }
+
+    if (user) {
+      return completeLogin(req, res, user, 'google');
+    }
+
+    const suggestedUsername = String(profile.name || profile.email.split('@')[0] || 'user')
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, '')
+      .slice(0, 40) || 'user';
+
+    res.json({
+      needsRegistration: true,
+      email: profile.email,
+      suggestedUsername,
+      emailProofToken: signEmailProof({
+        email: profile.email,
+        source: 'google',
+        googleId: profile.googleId
+      }),
+      googleId: profile.googleId
+    });
+  } catch (error) {
+    console.error('Ошибка google auth:', error);
+    res.status(error.status || 500).json({ error: error.message || 'Ошибка сервера' });
   }
 });
 

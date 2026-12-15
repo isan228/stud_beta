@@ -27,10 +27,27 @@ const User = sequelize.define('User', {
   },
   password: {
     type: DataTypes.STRING,
-    allowNull: false,
+    allowNull: true,
     validate: {
-      len: [6, 100]
+      passwordLen(value) {
+        if (value == null || value === '') return;
+        if (String(value).length < 6 || String(value).length > 100) {
+          throw new Error('Пароль должен быть от 6 до 100 символов');
+        }
+      }
     }
+  },
+  googleId: {
+    type: DataTypes.STRING(64),
+    allowNull: true,
+    unique: true,
+    comment: 'Google subject (sub) для входа через Google'
+  },
+  emailVerified: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+    comment: 'Email подтверждён кодом или через Google'
   },
   status: {
     type: DataTypes.ENUM('pending', 'approved', 'rejected'),
@@ -178,6 +195,7 @@ const User = sequelize.define('User', {
 });
 
 User.prototype.comparePassword = async function(candidatePassword) {
+  if (!this.password) return false;
   return await bcrypt.compare(candidatePassword, this.password);
 };
 

@@ -34,6 +34,7 @@ const FlashcardTagMap = require('./FlashcardTagMap');
 const FlashcardTopic = require('./FlashcardTopic');
 const FaceProfile = require('./FaceProfile');
 const TelegramLink = require('./TelegramLink');
+const EmailVerification = require('./EmailVerification');
 
 // Определение связей
 User.hasMany(TestResult, { foreignKey: 'userId', as: 'TestResults' });
@@ -213,6 +214,7 @@ module.exports = {
   FlashcardTagMap,
   FlashcardTopic,
   FaceProfile,
-  TelegramLink
+  TelegramLink,
+  EmailVerification
 };
 

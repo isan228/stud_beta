@@ -554,7 +554,9 @@ router.post('/webhook', async (req, res) => {
                 password: registrationData.password, // Будет захеширован в hook
                 status: 'approved', // Автоматически одобряем после оплаты
                 referredBy: referredBy,
-                universityId
+                universityId,
+                emailVerified: registrationData.emailVerified !== false,
+                googleId: registrationData.googleId || null
               });
 
               console.log(`✅ User account created: ID ${newUser.id}, email: ${newUser.email}`);
@@ -1569,13 +1571,15 @@ router.post('/create-registration', [
   body('amount').optional().isFloat({ min: 0.01 }).withMessage('Сумма должна быть больше 0'),
   body('description').optional().isString(),
   body('promoCode').optional({ checkFalsy: true }).isString().trim().isLength({ min: 3, max: 64 }).withMessage('Некорректный промокод'),
+  body('emailProofToken').notEmpty().withMessage('Подтвердите email кодом или через Google'),
   body('registrationData').isObject().withMessage('Данные регистрации обязательны'),
   body('registrationData.username').trim().isLength({ min: 3, max: 50 }).withMessage('Никнейм должен быть от 3 до 50 символов'),
   body('registrationData.email').isEmail().withMessage('Некорректный email'),
-  body('registrationData.password').isLength({ min: 6 }).withMessage('Пароль должен быть минимум 6 символов'),
+  body('registrationData.password').optional({ checkFalsy: true }).isLength({ min: 6 }).withMessage('Пароль должен быть минимум 6 символов'),
   body('registrationData.universityId').isInt({ min: 1 }).withMessage('Выберите университет'),
   body('registrationData.programType').optional().isIn(['university', 'usmle']).withMessage('Выберите программу'),
-  body('registrationData.subscription.type').optional().isIn(['1', '3', '12', 1, 3, 12]).withMessage('Выберите тариф')
+  body('registrationData.subscription.type').optional().isIn(['1', '3', '12', 1, 3, 12]).withMessage('Выберите тариф'),
+  body('registrationData.googleId').optional({ checkFalsy: true }).isString().isLength({ min: 6, max: 64 })
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -1584,6 +1588,28 @@ router.post('/create-registration', [
     }
 
     const { description, paymentType, registrationData } = req.body;
+    const { verifyEmailProof } = require('../utils/emailVerification');
+    const proof = verifyEmailProof(req.body.emailProofToken, registrationData.email);
+    if (!proof.ok) {
+      return res.status(400).json({ error: proof.error, code: 'EMAIL_NOT_VERIFIED' });
+    }
+
+    const hasPassword = String(registrationData.password || '').length >= 6;
+    const isGoogle = proof.source === 'google' || !!registrationData.googleId;
+    if (!hasPassword && !isGoogle) {
+      return res.status(400).json({ error: 'Пароль должен быть минимум 6 символов' });
+    }
+    if (!hasPassword && isGoogle) {
+      // Случайный пароль-заглушка (вход будет через Google)
+      registrationData.password = require('crypto').randomBytes(24).toString('hex');
+    }
+
+    registrationData.emailVerified = true;
+    registrationData.googleId = registrationData.googleId || proof.googleId || null;
+    if (registrationData.googleId) {
+      registrationData.googleId = String(registrationData.googleId).slice(0, 64);
+    }
+
     const programType = String(registrationData.programType || 'university').toLowerCase() === 'usmle'
       ? 'usmle'
       : 'university';
