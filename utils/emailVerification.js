@@ -100,13 +100,17 @@ async function sendRegisterEmailCode(rawEmail) {
 
   const { sendMail } = require('./mailbox');
   const text =
-    `Ваш код подтверждения stud.kg: ${code}\n\n` +
-    `Код действует 15 минут. Если вы не регистрировались на stud.kg — просто проигнорируйте письмо.`;
+    `Здравствуйте!\n\n` +
+    `Ваш код подтверждения на stud.kg: ${code}\n\n` +
+    `Код действует 15 минут.\n` +
+    `Если вы не регистрировались на https://stud.kg — просто проигнорируйте это письмо.\n\n` +
+    `— команда stud.kg`;
 
   try {
-    await sendMail('noreply', {
+    // support@ обычно лучше доставляется, чем noreply@
+    await sendMail('support', {
       to: email,
-      subject: `${code} — код подтверждения stud.kg`,
+      subject: 'Код подтверждения stud.kg',
       text
     });
   } catch (mailErr) {
@@ -222,14 +226,17 @@ async function sendGoogleLinkEmailCode(user, rawEmail) {
 
   const { sendMail } = require('./mailbox');
   const text =
-    `Ваш код для привязки Google на stud.kg: ${code}\n\n` +
-    `После привязки email аккаунта станет ${email}.\n` +
-    `Код действует 15 минут. Если вы не привязывали Google — просто проигнорируйте письмо.`;
+    `Здравствуйте!\n\n` +
+    `Код для привязки почты Google на stud.kg: ${code}\n\n` +
+    `После подтверждения эта почта (${email}) станет основной в личном кабинете.\n` +
+    `Код действует 15 минут.\n` +
+    `Если вы не запрашивали привязку на https://stud.kg — проигнорируйте письмо.\n\n` +
+    `— команда stud.kg`;
 
   try {
-    await sendMail('noreply', {
+    await sendMail('support', {
       to: email,
-      subject: `${code} — код привязки Google на stud.kg`,
+      subject: 'Привязка Google на stud.kg — код подтверждения',
       text
     });
   } catch (mailErr) {
@@ -310,8 +317,39 @@ async function verifyGoogleLinkEmailCode(user, rawEmail, rawCode) {
   row.consumedAt = new Date();
   await row.save();
 
+  // Подтверждённая почта сразу становится основной и «привязанной»
+  const dbUser = await User.findByPk(user.id);
+  if (!dbUser) {
+    const err = new Error('Пользователь не найден');
+    err.status = 401;
+    throw err;
+  }
+  dbUser.email = email;
+  dbUser.emailVerified = true;
+  await dbUser.save();
+
   const emailProofToken = signEmailProof({ email, source: 'google_link' });
-  return { email, emailProofToken };
+  return {
+    email,
+    emailProofToken,
+    linked: true,
+    googleLinked: !!dbUser.googleId
+  };
+}
+
+/** Пользователь уже подтвердил google_link-код для текущей почты */
+async function hasConfirmedGoogleLinkEmail(user) {
+  if (!user?.email) return false;
+  const email = normalizeEmail(user.email);
+  const row = await EmailVerification.findOne({
+    where: {
+      email,
+      purpose: 'google_link',
+      consumedAt: { [Op.ne]: null }
+    },
+    order: [['consumedAt', 'DESC']]
+  });
+  return !!row;
 }
 
 module.exports = {
@@ -321,5 +359,6 @@ module.exports = {
   sendRegisterEmailCode,
   verifyRegisterEmailCode,
   sendGoogleLinkEmailCode,
-  verifyGoogleLinkEmailCode
+  verifyGoogleLinkEmailCode,
+  hasConfirmedGoogleLinkEmail
 };

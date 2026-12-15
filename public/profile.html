@@ -465,7 +465,7 @@
     </footer>
 
     <div id="notification" class="notification"></div>
-    <script defer src="app.js?v=20261215i"></script>
+    <script defer src="app.js?v=20261215j"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             initTheme();
@@ -576,11 +576,11 @@
                 return;
             }
 
-            statusText.textContent = 'Введите email Google, подтвердите кодом из письма, затем привяжите. Эта почта заменит email в личном кабинете.';
+            statusText.textContent = 'Введите email Google и подтвердите 4-значным кодом — эта почта сразу станет привязанной и основной в кабинете.';
             flow.hidden = false;
             stepEmail.hidden = false;
             stepCode.hidden = true;
-            stepGoogle.hidden = true;
+            if (stepGoogle) stepGoogle.hidden = true;
 
             let emailProofToken = null;
             let confirmedEmail = '';
@@ -660,111 +660,30 @@
                     });
                     const data = await resp.json().catch(() => ({}));
                     if (!resp.ok) throw new Error(data.error || data.errors?.[0]?.msg || 'Неверный код');
-                    emailProofToken = data.emailProofToken;
-                    stepEmail.hidden = true;
-                    stepCode.hidden = true;
-                    stepGoogle.hidden = false;
-                    statusText.textContent = 'Email подтверждён. Войдите в Google с этой же почтой — она станет основной в кабинете.';
-                    showNotification('Email подтверждён', 'success');
+                    if (data.email) currentUser.email = data.email;
+                    currentUser.googleLinked = true;
+                    currentUser.googleLinkPrompt = false;
+                    flow.hidden = true;
+                    if (stepGoogle) stepGoogle.hidden = true;
+                    if (hint) hint.hidden = true;
+                    statusText.textContent = data.email
+                        ? `Почта привязана: ${data.email}. Это основной email в кабинете. Вход через Google с этой почтой тоже будет работать.`
+                        : 'Почта подтверждена и привязана.';
+                    const emailEl = document.getElementById('userEmail');
+                    if (emailEl && data.email) emailEl.textContent = data.email;
+                    const heroLine = document.getElementById('profileHeroLine');
+                    if (heroLine && data.email && currentUser) {
+                        const uniLabel = currentUser.University?.shortName || currentUser.University?.name;
+                        heroLine.textContent = [data.email, uniLabel].filter(Boolean).join(' · ');
+                    }
+                    showNotification(
+                        data.email ? `Почта привязана: ${data.email}` : 'Почта привязана',
+                        'success'
+                    );
                 } catch (err) {
                     showNotification(err.message, 'error');
                 } finally {
                     verifyBtn.disabled = false;
-                }
-            });
-
-            function loadGis() {
-                return new Promise((resolve, reject) => {
-                    if (window.google?.accounts?.id) return resolve();
-                    const s = document.createElement('script');
-                    s.src = 'https://accounts.google.com/gsi/client';
-                    s.async = true;
-                    s.onload = resolve;
-                    s.onerror = reject;
-                    document.head.appendChild(s);
-                });
-            }
-
-            async function linkCredential(credential) {
-                if (!emailProofToken) throw new Error('Сначала подтвердите email кодом');
-                const resp = await fetch('/api/auth/google/link', {
-                    method: 'POST',
-                    headers: authHeaders(),
-                    body: JSON.stringify({ credential, emailProofToken })
-                });
-                const data = await resp.json().catch(() => ({}));
-                if (!resp.ok) throw new Error(data.error || 'Не удалось привязать');
-                currentUser.googleLinked = true;
-                currentUser.googleLinkPrompt = false;
-                if (data.email) currentUser.email = data.email;
-                statusText.textContent = data.email
-                    ? `Google привязан. Email в кабинете обновлён: ${data.email}`
-                    : 'Google привязан. Можно входить кнопкой «Войти через Google» на странице входа.';
-                flow.hidden = true;
-                if (hint) hint.hidden = true;
-                const emailEl = document.getElementById('userEmail');
-                if (emailEl && data.email) emailEl.textContent = data.email;
-                const heroLine = document.getElementById('profileHeroLine');
-                if (heroLine && data.email && currentUser) {
-                    const uniLabel = currentUser.University?.shortName || currentUser.University?.name;
-                    heroLine.textContent = [data.email, uniLabel].filter(Boolean).join(' · ');
-                }
-                showNotification(
-                    data.email ? `Google привязан. Email: ${data.email}` : 'Google привязан',
-                    'success'
-                );
-            }
-
-            linkBtn.addEventListener('click', async () => {
-                linkBtn.disabled = true;
-                try {
-                    await loadGis();
-                    window.google.accounts.id.initialize({
-                        client_id: currentUser.googleClientId,
-                        callback: async (response) => {
-                            try {
-                                await linkCredential(response.credential);
-                            } catch (err) {
-                                if (hint) {
-                                    hint.hidden = false;
-                                    hint.textContent = err.message;
-                                }
-                                showNotification(err.message, 'error');
-                            }
-                        },
-                        ux_mode: 'popup',
-                        auto_select: false
-                    });
-                    window.google.accounts.id.prompt((notification) => {
-                        if (
-                            notification.isNotDisplayed()
-                            || notification.isSkippedMoment()
-                            || notification.isDismissedMoment()
-                        ) {
-                            if (fallback && fallback.dataset.rendered !== '1') {
-                                fallback.hidden = false;
-                                fallback.style.display = 'flex';
-                                window.google.accounts.id.renderButton(fallback, {
-                                    theme: 'outline',
-                                    size: 'large',
-                                    text: 'continue_with',
-                                    locale: 'ru'
-                                });
-                                fallback.dataset.rendered = '1';
-                            } else if (fallback) {
-                                fallback.hidden = false;
-                                fallback.style.display = 'flex';
-                            }
-                            if (hint) {
-                                hint.hidden = false;
-                                hint.textContent = 'Нажмите кнопку Google ниже.';
-                            }
-                        }
-                    });
-                } catch (err) {
-                    showNotification(err.message || 'Google Sign-In недоступен', 'error');
-                } finally {
-                    linkBtn.disabled = false;
                 }
             });
         }

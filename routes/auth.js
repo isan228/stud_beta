@@ -273,9 +273,11 @@ router.post('/google/link/verify-code', [
     const { verifyGoogleLinkEmailCode } = require('../utils/emailVerification');
     const result = await verifyGoogleLinkEmailCode(req.user, req.body.email, req.body.code);
     res.json({
-      message: 'Email подтверждён',
+      message: 'Почта подтверждена и привязана к аккаунту',
       email: result.email,
-      emailProofToken: result.emailProofToken
+      emailProofToken: result.emailProofToken,
+      linked: true,
+      googleLinked: !!result.googleLinked
     });
   } catch (error) {
     console.error('Ошибка google/link/verify-code:', error);
@@ -1117,7 +1119,11 @@ router.get('/me', require('../middleware/auth'), async (req, res) => {
     payload.telegramLinked = payload.telegramEnabled ? telegramCount > 0 : false;
 
     const { shouldPromptGoogleLink } = require('../utils/googleLinkPrompt');
-    payload.googleLinked = !!user.googleId;
+    const { hasConfirmedGoogleLinkEmail } = require('../utils/emailVerification');
+    const emailLinked = await hasConfirmedGoogleLinkEmail(user);
+    // Привязка: googleId или уже подтверждённая кодом почта Google
+    payload.googleLinked = !!user.googleId || emailLinked;
+    payload.googleIdLinked = !!user.googleId;
     payload.googleEnabled = !!loginMethods.google;
     payload.googleClientId = loginMethods.googleClientId || null;
     payload.googleLinkPrompt = await shouldPromptGoogleLink(user);

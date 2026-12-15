@@ -826,7 +826,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                     </svg>
                 </div>
                 <h3 class="faceid-prompt-title">Привяжите Google-аккаунт</h3>
-                <p class="faceid-prompt-text" id="googlePromptText">Введите email Google, который хотите привязать. Мы отправим 4-значный код — после привязки эта почта станет основной в личном кабинете.</p>
+                <p class="faceid-prompt-text" id="googlePromptText">Введите email Google. Мы отправим 4-значный код — после подтверждения эта почта станет привязанной и основной в личном кабинете.</p>
                 <div id="googlePromptStepEmail">
                     <input type="email" id="googlePromptEmail" class="google-prompt-input" autocomplete="email" placeholder="you@gmail.com" inputmode="email">
                     <button type="button" class="faceid-enroll-btn faceid-prompt-btn google-prompt-btn" id="googlePromptSendCodeBtn">Отправить код</button>
@@ -834,12 +834,8 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 <div id="googlePromptStepCode" hidden>
                     <p class="faceid-prompt-text" id="googlePromptCodeHint" style="margin-top:0;"></p>
                     <input type="text" id="googlePromptCode" class="google-prompt-input" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••">
-                    <button type="button" class="faceid-enroll-btn faceid-prompt-btn google-prompt-btn" id="googlePromptVerifyBtn">Подтвердить код</button>
+                    <button type="button" class="faceid-enroll-btn faceid-prompt-btn google-prompt-btn" id="googlePromptVerifyBtn">Подтвердить и привязать</button>
                     <button type="button" class="faceid-prompt-later" id="googlePromptResendBtn">Отправить код ещё раз</button>
-                </div>
-                <div id="googlePromptStepGoogle" hidden>
-                    <button type="button" class="faceid-enroll-btn faceid-prompt-btn google-prompt-btn" id="googlePromptLinkBtn">Привязать Google</button>
-                    <div id="googlePromptFallback" hidden style="margin:0.75rem 0;display:flex;justify-content:center;"></div>
                 </div>
                 <p class="faceid-prompt-error" id="googlePromptStatus"></p>
                 <button type="button" class="faceid-prompt-later" id="googlePromptLaterBtn">Закрыть</button>
@@ -850,18 +846,14 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
 
         const stepEmail = root.querySelector('#googlePromptStepEmail');
         const stepCode = root.querySelector('#googlePromptStepCode');
-        const stepGoogle = root.querySelector('#googlePromptStepGoogle');
         const emailInput = root.querySelector('#googlePromptEmail');
         const codeInput = root.querySelector('#googlePromptCode');
         const sendBtn = root.querySelector('#googlePromptSendCodeBtn');
         const verifyBtn = root.querySelector('#googlePromptVerifyBtn');
         const resendBtn = root.querySelector('#googlePromptResendBtn');
-        const linkBtn = root.querySelector('#googlePromptLinkBtn');
         const statusEl = root.querySelector('#googlePromptStatus');
         const laterBtn = root.querySelector('#googlePromptLaterBtn');
-        const fallback = root.querySelector('#googlePromptFallback');
         const codeHint = root.querySelector('#googlePromptCodeHint');
-        let emailProofToken = null;
         let confirmedEmail = '';
         let resendTimer = null;
 
@@ -913,7 +905,6 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             codeHint.textContent = `Код отправлен на ${confirmedEmail}`;
             stepEmail.hidden = true;
             stepCode.hidden = false;
-            stepGoogle.hidden = true;
             codeInput.value = '';
             codeInput.focus();
             startResendCooldown(data.resendInSec || 60);
@@ -954,96 +945,20 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                 });
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) throw new Error(data.error || data.errors?.[0]?.msg || 'Неверный код');
-                emailProofToken = data.emailProofToken;
-                stepEmail.hidden = true;
-                stepCode.hidden = true;
-                stepGoogle.hidden = false;
-                root.querySelector('#googlePromptText').textContent =
-                    'Email подтверждён. Войдите в Google с этой же почтой — она заменит email в личном кабинете.';
+                if (data.email) currentUser.email = data.email;
+                currentUser.googleLinked = true;
+                currentUser.googleLinkPrompt = false;
+                close();
+                showNotification(
+                    data.email
+                        ? `Почта привязана: ${data.email}. Теперь это основной email в кабинете.`
+                        : 'Почта подтверждена и привязана.',
+                    'success'
+                );
             } catch (err) {
                 statusEl.textContent = err.message || 'Ошибка';
             } finally {
                 verifyBtn.disabled = false;
-            }
-        });
-
-        async function linkWithCredential(credential) {
-            statusEl.style.color = '';
-            statusEl.textContent = '';
-            if (!emailProofToken) throw new Error('Сначала подтвердите email кодом');
-            const resp = await fetch(`${API_URL}/auth/google/link`, {
-                method: 'POST',
-                headers: authHeaders(),
-                body: JSON.stringify({ credential, emailProofToken })
-            });
-            const data = await resp.json().catch(() => ({}));
-            if (!resp.ok) throw new Error(data.error || 'Не удалось привязать Google');
-            currentUser.googleLinked = true;
-            currentUser.googleLinkPrompt = false;
-            if (data.email) currentUser.email = data.email;
-            close();
-            showNotification(
-                data.email
-                    ? `Google привязан. Email в кабинете: ${data.email}`
-                    : 'Google привязан. Теперь можно входить через Google.',
-                'success'
-            );
-        }
-
-        function showOfficialButton() {
-            if (!fallback || fallback.dataset.rendered === '1') {
-                if (fallback) {
-                    fallback.hidden = false;
-                    fallback.style.display = 'flex';
-                }
-                return;
-            }
-            fallback.hidden = false;
-            fallback.style.display = 'flex';
-            window.google.accounts.id.renderButton(fallback, {
-                theme: 'outline',
-                size: 'large',
-                width: Math.min(320, root.querySelector('.faceid-prompt-card')?.clientWidth || 280),
-                text: 'continue_with',
-                locale: 'ru',
-                shape: 'rectangular'
-            });
-            fallback.dataset.rendered = '1';
-        }
-
-        linkBtn.addEventListener('click', async () => {
-            linkBtn.disabled = true;
-            statusEl.textContent = '';
-            try {
-                await loadGoogleGisScript();
-                window.google.accounts.id.initialize({
-                    client_id: currentUser.googleClientId,
-                    callback: async (response) => {
-                        try {
-                            await linkWithCredential(response.credential);
-                        } catch (err) {
-                            statusEl.textContent = err.message || 'Ошибка привязки';
-                        }
-                    },
-                    ux_mode: 'popup',
-                    auto_select: false,
-                    cancel_on_tap_outside: true
-                });
-                window.google.accounts.id.prompt((notification) => {
-                    if (
-                        notification.isNotDisplayed()
-                        || notification.isSkippedMoment()
-                        || notification.isDismissedMoment()
-                    ) {
-                        showOfficialButton();
-                        statusEl.style.color = 'var(--text-secondary, #475569)';
-                        statusEl.textContent = 'Нажмите кнопку Google ниже, чтобы привязать аккаунт.';
-                    }
-                });
-            } catch (err) {
-                statusEl.textContent = err.message || 'Google Sign-In недоступен';
-            } finally {
-                linkBtn.disabled = false;
             }
         });
 
