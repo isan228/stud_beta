@@ -3231,7 +3231,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             badge.classList.add('is-live');
         }
         if (lead) {
-            lead.textContent = 'Конкурс уже идёт — каждый уникальный правильный ответ в общем рейтинге';
+            lead.textContent = 'Конкурс уже идёт — очки за уникальные правильные ответы во время ивента';
         }
         if (timerBox) timerBox.hidden = false;
         if (timerLabel) timerLabel.textContent = 'До завершения';

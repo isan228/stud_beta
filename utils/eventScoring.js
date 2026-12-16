@@ -4,10 +4,11 @@ const DEFAULT_EVENT_RULES = `Правила участия
 
 1. Система подсчета правильных ответов
 
-В рейтинг ивента идут только вопросы, которые вы раньше не решали на платформе
+Очки начисляются только во время ивента
 
-* Если вопрос уже встречался вам раньше — правильно или неправильно — он не даёт очков в ивенте
-* Очко засчитывается только при первом правильном ответе на новый для вас вопрос
+* Вопросы, которые вы решали до старта ивента (верно или с ошибкой), всё равно могут дать очко — если во время ивента вы ответите на них правильно
+* Во время ивента действует правило уникальности: очко даётся только за первый правильный ответ на вопрос
+* Если во время ивента вы уже встречали вопрос (верно или с ошибкой), повторно он очков не даёт
 * Повторные правильные ответы на тот же вопрос не увеличивают результат
 
 2. Один аккаунт — одно устройство
@@ -27,9 +28,7 @@ const DEFAULT_EVENT_RULES = `Правила участия
 
 Можно решать абсолютно любые тесты, независимо от факультета, курса или дисциплины
 
-Главный принцип: чем больше новых уникальных вопросов вы правильно решите, тем выше будет ваш результат в конкурсе
-
-Уже встречавшиеся вопросы (решённые верно или с ошибкой) в очки ивента не входят`;
+Главный принцип: чем больше уникальных правильных ответов вы дадите во время ивента, тем выше ваш результат`
 
 const DEFAULT_EVENT_PRIZES = `Призовой фонд
 
@@ -79,14 +78,27 @@ function collectSeenQuestionIdsFromRow(row) {
 }
 
 /**
- * Вопросы, которые пользователь уже встречал до текущей попытки
+ * Вопросы, которые пользователь уже встречал в указанном окне времени
  * (правильно или неправильно — неважно).
+ * @param {object} [opts]
+ * @param {number|null} [opts.excludeResultId]
+ * @param {Date|string|null} [opts.since] — учитывать только попытки с этого момента (старт ивента)
+ * @param {Date|string|null} [opts.until] — верхняя граница (обычно момент текущей попытки)
  */
-async function getPreviouslySeenQuestionIds(userId, { excludeResultId = null } = {}) {
+async function getPreviouslySeenQuestionIds(userId, {
+  excludeResultId = null,
+  since = null,
+  until = null
+} = {}) {
   const { TestResult } = require('../models');
   const where = { userId };
   if (excludeResultId) {
     where.id = { [Op.ne]: excludeResultId };
+  }
+  if (since || until) {
+    where.createdAt = {};
+    if (since) where.createdAt[Op.gte] = new Date(since);
+    if (until) where.createdAt[Op.lte] = new Date(until);
   }
 
   const rows = await TestResult.findAll({
@@ -193,8 +205,10 @@ function emptyEventScorePayload(extra = {}) {
 
 /**
  * Засчитать уникальные правильные ответы во все активные ивенты.
- * Не засчитывает вопросы, которые пользователь уже встречал раньше
- * (верно или с ошибкой — без разницы).
+ * История до старта ивента не блокирует очки.
+ * Во время ивента: вопрос, уже встречавшийся в другой попытке после старта
+ * (верно или с ошибкой), повторно очков не даёт; дубликаты правильных
+ * также отсекаются UNIQUE (eventId, userId, questionId).
  * Возвращает сводку по основному (первому) активному ивенту для UI.
  */
 async function recordEventCorrectAnswers({
@@ -226,45 +240,49 @@ async function recordEventCorrectAnswers({
     });
   }
 
-  const previouslySeen = await getPreviouslySeenQuestionIds(userId, { excludeResultId });
-  const questionIds = correctIds.filter((qid) => !previouslySeen.has(qid));
-  const skippedSeen = correctIds.length - questionIds.length;
-
   const sequelize = require('../config/database');
   const { QueryTypes } = require('sequelize');
   let added = 0;
   let primaryAdded = 0;
+  let skippedSeen = 0;
 
-  if (questionIds.length) {
-    for (const event of events) {
-      const values = [];
-      const replacements = {
-        eventId: event.id,
-        userId,
-        testId: testId || null,
-        answeredAt
-      };
+  for (const event of events) {
+    const seenDuringEvent = await getPreviouslySeenQuestionIds(userId, {
+      excludeResultId,
+      since: event.startsAt,
+      until: answeredAt
+    });
+    const questionIds = correctIds.filter((qid) => !seenDuringEvent.has(qid));
+    skippedSeen += correctIds.length - questionIds.length;
+    if (!questionIds.length) continue;
 
-      questionIds.forEach((qid, i) => {
-        const key = `q${i}`;
-        replacements[key] = qid;
-        values.push(`(:eventId, :userId, :${key}, :testId, :answeredAt, NOW())`);
-      });
+    const values = [];
+    const replacements = {
+      eventId: event.id,
+      userId,
+      testId: testId || null,
+      answeredAt
+    };
 
-      const inserted = await sequelize.query(
-        `
-        INSERT INTO "EventCorrectAnswers"
-          ("eventId", "userId", "questionId", "testId", "firstCorrectAt", "createdAt")
-        VALUES ${values.join(', ')}
-        ON CONFLICT ("eventId", "userId", "questionId") DO NOTHING
-        RETURNING id
-        `,
-        { replacements, type: QueryTypes.SELECT }
-      );
-      const n = Array.isArray(inserted) ? inserted.length : 0;
-      added += n;
-      if (Number(event.id) === Number(primary.id)) primaryAdded = n;
-    }
+    questionIds.forEach((qid, i) => {
+      const key = `q${i}`;
+      replacements[key] = qid;
+      values.push(`(:eventId, :userId, :${key}, :testId, :answeredAt, NOW())`);
+    });
+
+    const inserted = await sequelize.query(
+      `
+      INSERT INTO "EventCorrectAnswers"
+        ("eventId", "userId", "questionId", "testId", "firstCorrectAt", "createdAt")
+      VALUES ${values.join(', ')}
+      ON CONFLICT ("eventId", "userId", "questionId") DO NOTHING
+      RETURNING id
+      `,
+      { replacements, type: QueryTypes.SELECT }
+    );
+    const n = Array.isArray(inserted) ? inserted.length : 0;
+    added += n;
+    if (Number(event.id) === Number(primary.id)) primaryAdded = n;
   }
 
   const newStanding = await getUserEventStanding(primary.id, userId);
