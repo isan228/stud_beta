@@ -17,7 +17,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Результаты теста - stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261215i">
+    <link rel="stylesheet" href="styles.css?v=20261216j">
 </head>
 <body>
     <nav class="navbar">
@@ -615,7 +615,7 @@
                             ${(question.explanation || normalizeImageUrls(question.explanationImageUrls || question.explanationImageUrl).length) ? `
                                 <div style="margin-top: 1rem; padding: 1rem; background: rgba(37, 99, 235, 0.08); border-radius: 8px; border-left: 4px solid var(--primary-color);">
                                     <div class="test-analysis-label" style="color: var(--primary-color);">Объяснение</div>
-                                    ${question.explanation ? `<div class="question-explanation-text" style="color: var(--text-secondary); line-height: 1.55; margin-top: 0.35rem;">${String(question.explanation).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>` : ''}
+                                    ${question.explanation ? `<div class="question-explanation-text" style="color: #111111; line-height: 1.55; margin-top: 0.35rem;">${String(question.explanation).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>` : ''}
                                     ${renderImageGalleryHtml(question.explanationImageUrls || question.explanationImageUrl, 'Иллюстрация к объяснению', 'question-explanation-image-wrap')}
                                 </div>
                             ` : ''}

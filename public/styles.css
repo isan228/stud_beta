@@ -2500,10 +2500,27 @@ html[data-theme="dark"] .navbar {
     margin-bottom: 0.5rem;
 }
 
-.question-explanation-text {
+.question-explanation-text,
+.question-explanation-box .question-explanation-text,
+.usmle-explanation-body,
+.usmle-edu-objective-text,
+.uworld-review-expl-body .question-explanation-text,
+.uworld-review-expl-body .usmle-explanation-body {
     font-size: 0.95rem;
     line-height: 1.55;
-    color: var(--text-secondary);
+    color: #111111 !important;
+    -webkit-text-fill-color: #111111 !important;
+    background: none !important;
+    background-image: none !important;
+}
+
+[data-theme="dark"] .question-explanation-text,
+[data-theme="dark"] .usmle-explanation-body,
+[data-theme="dark"] .usmle-edu-objective-text,
+body.dark-theme .question-explanation-text,
+body.dark-theme .usmle-explanation-body {
+    color: #f3f4f6 !important;
+    -webkit-text-fill-color: #f3f4f6 !important;
 }
 
 .usmle-linked-notice {
@@ -4561,12 +4578,6 @@ body.dark-theme .usmle-explanation-box {
 .usmle-explanation-body {
     font-size: 0.98rem;
     line-height: 1.65;
-    color: #1f2937;
-}
-
-[data-theme="dark"] .usmle-explanation-body,
-body.dark-theme .usmle-explanation-body {
-    color: var(--text-secondary);
 }
 
 .usmle-explanation-body strong {
