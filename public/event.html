@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" type="image/png" sizes="48x48" href="/img/icon-48.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png">
+    <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+    <link rel="shortcut icon" href="/favicon.png" type="image/png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/img/icon-192.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta property="og:image" content="https://stud.kg/img/icon-192.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <meta name="theme-color" content="#2563eb">
+    <title>Ивент - stud.kg</title>
+    <link rel="stylesheet" href="styles.css?v=20261215i">
+    <style>
+        body.event-body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background:
+                radial-gradient(ellipse 90% 55% at 10% -10%, rgba(37, 99, 235, 0.14), transparent 55%),
+                radial-gradient(ellipse 70% 45% at 100% 0%, rgba(245, 158, 11, 0.12), transparent 50%),
+                var(--bg-color);
+        }
+        body.event-body .main-content {
+            flex: 1;
+            width: 100%;
+            max-width: none;
+            padding: 0;
+            margin: 0;
+        }
+        .event-page { width: 100%; padding: 0 0 3rem; }
+        .event-hero {
+            width: 100%;
+            padding: clamp(1.75rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem) 1.5rem;
+            border-bottom: 1px solid var(--border-light);
+            background: linear-gradient(180deg, color-mix(in srgb, #f59e0b 10%, var(--card-bg)) 0%, transparent 100%);
+        }
+        .event-hero-inner { width: min(1100px, 100%); margin: 0 auto; display: grid; gap: 0.85rem; }
+        .event-hero h1 {
+            margin: 0;
+            font-size: clamp(1.65rem, 4vw, 2.45rem);
+            letter-spacing: -0.03em;
+            line-height: 1.2;
+        }
+        .event-lead { margin: 0; max-width: 46rem; color: var(--text-secondary); line-height: 1.5; }
+        .event-meta { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
+        .event-pill {
+            display: inline-flex; align-items: center; gap: 0.35rem;
+            padding: 0.35rem 0.8rem; border-radius: 999px;
+            background: var(--card-bg); border: 1px solid var(--border-light);
+            color: var(--text-secondary); font-size: 0.88rem; font-weight: 600;
+        }
+        .event-pill.is-live { background: rgba(5, 150, 105, 0.12); border-color: rgba(5, 150, 105, 0.35); color: #047857; }
+        .event-pill.is-soon { background: rgba(37, 99, 235, 0.1); border-color: rgba(37, 99, 235, 0.3); color: #1d4ed8; }
+        .event-pill.is-ended { background: rgba(100, 116, 139, 0.12); color: #475569; }
+        .event-shell { width: min(1100px, 100%); margin: 0 auto; padding: 1.25rem clamp(1rem, 4vw, 3rem) 0; display: grid; gap: 1.25rem; }
+        .event-timer {
+            background: var(--card-bg);
+            border: 1px solid var(--border-light);
+            border-radius: 16px;
+            padding: 1.1rem 1.25rem;
+            display: grid;
+            gap: 0.35rem;
+            box-shadow: var(--shadow-sm, 0 2px 8px rgba(0,0,0,0.06));
+        }
+        .event-timer-label { font-size: 0.9rem; color: var(--text-secondary); font-weight: 600; }
+        .event-timer-value {
+            font-size: clamp(1.5rem, 3.5vw, 2rem);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            font-variant-numeric: tabular-nums;
+        }
+        .event-me {
+            background: color-mix(in srgb, var(--primary-color) 8%, var(--card-bg));
+            border: 1px solid color-mix(in srgb, var(--primary-color) 25%, var(--border-light));
+            border-radius: 16px;
+            padding: 1rem 1.2rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem 1.5rem;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .event-me strong { font-size: 1.25rem; }
+        .event-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 1.1rem;
+        }
+        @media (max-width: 860px) {
+            .event-grid { grid-template-columns: 1fr; }
+        }
+        .event-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border-light);
+            border-radius: 16px;
+            padding: 1.15rem 1.2rem;
+            box-shadow: var(--shadow-sm, 0 2px 8px rgba(0,0,0,0.06));
+        }
+        .event-panel h2 {
+            margin: 0 0 0.75rem;
+            font-size: 1.15rem;
+            letter-spacing: -0.02em;
+        }
+        .event-text {
+            white-space: pre-wrap;
+            line-height: 1.55;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            margin: 0;
+        }
+        .event-table-wrap { overflow-x: auto; }
+        .event-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.92rem;
+        }
+        .event-table th, .event-table td {
+            text-align: left;
+            padding: 0.65rem 0.5rem;
+            border-bottom: 1px solid var(--border-light);
+        }
+        .event-table th { color: var(--text-secondary); font-weight: 650; font-size: 0.82rem; }
+        .event-table tr.is-me { background: rgba(37, 99, 235, 0.08); }
+        .event-empty { color: var(--text-secondary); margin: 0; }
+        .event-cta { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.25rem; }
+    </style>
+</head>
+<body class="event-body">
+<nav class="navbar">
+    <div class="container">
+        <div class="nav-brand"><a href="/" class="nav-brand-link"><img src="/img/logo-96.webp" alt="" class="nav-logo" decoding="async" width="40" height="40"><h1>stud.kg</h1></a></div>
+        <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Меню"><span></span><span></span><span></span></button>
+        <div class="nav-menu" id="navMenu">
+            <a href="/tests" class="nav-link">Тесты</a>
+            <a href="/usmle" class="nav-link">USMLE</a>
+            <a href="/rating" class="nav-link">Рейтинг</a>
+            <a href="/event" class="nav-link active">Ивент</a>
+            <a href="/flashcards" class="nav-link">Карточки</a>
+            <a href="/favorites" class="nav-link" id="favoritesLink" style="display: none;">Избранное</a>
+            <a href="/subscriptions" class="nav-link" id="subscriptionsLink" style="display: none;">Подписки</a>
+            <a href="/profile" class="nav-link" id="profileLink" style="display: none;">Профиль</a>
+            <a href="/mobile" class="nav-link">Приложение</a>
+            <div class="nav-actions">
+                <button class="theme-toggle" id="themeToggle" aria-label="Переключить тему"><span class="theme-icon">🌙</span></button>
+                <a href="/login" class="btn btn-primary" id="loginBtn">Войти</a>
+                <a href="/register" class="btn btn-secondary" id="registerBtn">Регистрация</a>
+                <button class="btn btn-logout" id="logoutBtn" style="display: none;">Выход</button>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="main-content">
+    <div class="event-page">
+        <section class="event-hero">
+            <div class="event-hero-inner">
+                <div class="event-meta" id="eventStatusPills"></div>
+                <h1 id="eventTitle">Ивент</h1>
+                <p class="event-lead" id="eventLead">Загрузка…</p>
+                <div class="event-cta">
+                    <a href="/tests" class="btn btn-primary">Решать тесты</a>
+                    <a href="/rating" class="btn btn-secondary">Обычный рейтинг</a>
+                </div>
+            </div>
+        </section>
+
+        <div class="event-shell">
+            <div class="event-timer" id="eventTimerBox" style="display:none;">
+                <div class="event-timer-label" id="eventTimerLabel">Осталось времени</div>
+                <div class="event-timer-value" id="eventTimerValue">—</div>
+            </div>
+
+            <div class="event-me" id="eventMeBox" style="display:none;">
+                <div>
+                    <div style="color:var(--text-secondary);font-size:0.9rem;font-weight:600;">Ваш результат</div>
+                    <div>Место: <strong id="eventMeRank">—</strong> · Очки: <strong id="eventMeScore">0</strong></div>
+                </div>
+                <div style="color:var(--text-secondary);font-size:0.88rem;">Только уникальные правильные ответы</div>
+            </div>
+
+            <div class="event-grid">
+                <div class="event-panel">
+                    <h2>Рейтинг</h2>
+                    <p class="event-empty" id="eventLbEmpty" style="display:none;">Пока нет участников с засчитанными ответами</p>
+                    <div class="event-table-wrap">
+                        <table class="event-table" id="eventLbTable" style="display:none;">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Участник</th>
+                                    <th>Факультет</th>
+                                    <th>Курс</th>
+                                    <th>Очки</th>
+                                </tr>
+                            </thead>
+                            <tbody id="eventLbBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div style="display:grid;gap:1.1rem;">
+                    <div class="event-panel">
+                        <h2>Призы</h2>
+                        <pre class="event-text" id="eventPrizes">—</pre>
+                    </div>
+                    <div class="event-panel">
+                        <h2>Правила</h2>
+                        <pre class="event-text" id="eventRules">—</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="app.js?v=20261216b"></script>
+<script>
+(function () {
+    const API = '/api';
+    let currentEvent = null;
+    let timerId = null;
+
+    function esc(s) {
+        return String(s ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function authHeaders() {
+        const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+        return token ? { Authorization: 'Bearer ' + token } : {};
+    }
+
+    function formatMs(ms) {
+        if (ms <= 0) return '00:00:00';
+        const total = Math.floor(ms / 1000);
+        const d = Math.floor(total / 86400);
+        const h = Math.floor((total % 86400) / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        if (d > 0) return `${d}д ${pad(h)}:${pad(m)}:${pad(s)}`;
+        return `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function statusPill(status) {
+        if (status === 'running') return '<span class="event-pill is-live">Идёт сейчас</span>';
+        if (status === 'upcoming') return '<span class="event-pill is-soon">Скоро старт</span>';
+        if (status === 'ended') return '<span class="event-pill is-ended">Завершён</span>';
+        return '';
+    }
+
+    function updateTimer() {
+        if (!currentEvent) return;
+        const now = Date.now();
+        const start = new Date(currentEvent.startsAt).getTime();
+        const end = new Date(currentEvent.endsAt).getTime();
+        const box = document.getElementById('eventTimerBox');
+        const label = document.getElementById('eventTimerLabel');
+        const value = document.getElementById('eventTimerValue');
+        if (!box || !label || !value) return;
+        box.style.display = 'grid';
+        if (now < start) {
+            label.textContent = 'До начала';
+            value.textContent = formatMs(start - now);
+        } else if (now < end) {
+            label.textContent = 'До завершения';
+            value.textContent = formatMs(end - now);
+        } else {
+            label.textContent = 'Ивент завершён';
+            value.textContent = '00:00:00';
+        }
+    }
+
+    function renderEvent(event) {
+        currentEvent = event;
+        document.getElementById('eventTitle').textContent = event.title || 'Ивент';
+        document.title = (event.title || 'Ивент') + ' - stud.kg';
+        const start = new Date(event.startsAt).toLocaleString('ru-RU', { timeZone: 'Asia/Bishkek' });
+        const end = new Date(event.endsAt).toLocaleString('ru-RU', { timeZone: 'Asia/Bishkek' });
+        document.getElementById('eventLead').textContent =
+            `Период: ${start} — ${end} (Бишкек). Один общий рейтинг для всех факультетов и курсов.`;
+        document.getElementById('eventStatusPills').innerHTML = statusPill(event.status);
+        document.getElementById('eventRules').textContent = event.rules || '—';
+        document.getElementById('eventPrizes').textContent = event.prizes || '—';
+        updateTimer();
+        if (timerId) clearInterval(timerId);
+        timerId = setInterval(updateTimer, 1000);
+    }
+
+    function renderLeaderboard(payload) {
+        const rows = payload.leaderboard || [];
+        const me = payload.me;
+        const meBox = document.getElementById('eventMeBox');
+        if (me && me.userId) {
+            meBox.style.display = 'flex';
+            document.getElementById('eventMeRank').textContent = me.rank || '—';
+            document.getElementById('eventMeScore').textContent = me.score || 0;
+        } else if (localStorage.getItem('token') || sessionStorage.getItem('token')) {
+            meBox.style.display = 'flex';
+            document.getElementById('eventMeRank').textContent = '—';
+            document.getElementById('eventMeScore').textContent = '0';
+        }
+
+        const empty = document.getElementById('eventLbEmpty');
+        const table = document.getElementById('eventLbTable');
+        const body = document.getElementById('eventLbBody');
+        if (!rows.length) {
+            empty.style.display = 'block';
+            table.style.display = 'none';
+            return;
+        }
+        empty.style.display = 'none';
+        table.style.display = 'table';
+        const myId = me?.userId;
+        body.innerHTML = rows.map((r) => `
+            <tr class="${myId && Number(r.userId) === Number(myId) ? 'is-me' : ''}">
+                <td>${r.rank}</td>
+                <td>${esc(r.username || '—')}</td>
+                <td>${esc(r.facultyName || '—')}</td>
+                <td>${r.course || '—'}</td>
+                <td><strong>${r.score}</strong></td>
+            </tr>
+        `).join('');
+    }
+
+    async function load() {
+        try {
+            const curRes = await fetch(`${API}/events/current`);
+            const curData = await curRes.json().catch(() => ({}));
+            const event = curData.event;
+            if (!event) {
+                document.getElementById('eventTitle').textContent = 'Ивентов пока нет';
+                document.getElementById('eventLead').textContent = 'Когда админ запустит конкурс, здесь появятся правила, призы и общий рейтинг.';
+                return;
+            }
+            renderEvent(event);
+            const lbRes = await fetch(`${API}/events/${event.id}/leaderboard?limit=100`, {
+                headers: authHeaders()
+            });
+            const lbData = await lbRes.json().catch(() => ({}));
+            if (lbRes.ok) renderLeaderboard(lbData);
+        } catch (e) {
+            console.error(e);
+            document.getElementById('eventLead').textContent = 'Не удалось загрузить ивент. Обновите страницу.';
+        }
+    }
+
+    load();
+    setInterval(load, 60000);
+})();
+</script>
+</body>
+</html>

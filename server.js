@@ -90,6 +90,7 @@ app.use('/api/universities', require('./routes/universities'));
 app.use('/api/tests', require('./routes/tests'));
 app.use('/api', require('./routes/favorites'));
 app.use('/api', require('./routes/stats'));
+app.use('/api/events', require('./routes/events'));
 app.use('/api', require('./routes/contact'));
 app.use('/api/settings', require('./routes/settings'));
 app.use('/api/admin/mail', require('./routes/adminMail'));
@@ -359,6 +360,12 @@ sequelize.authenticate()
     } catch (e) {
       console.warn('ensureUsersAuthSchema:', e.message);
     }
+    try {
+      const { ensureEventsSchema } = require('./utils/ensureEventsSchema');
+      await ensureEventsSchema();
+    } catch (e) {
+      console.warn('ensureEventsSchema:', e.message);
+    }
     const { ensureUniversities } = require('./utils/ensureUniversities');
     await ensureUniversities();
     try {
@@ -403,6 +410,12 @@ sequelize.authenticate()
       startScheduleReminderScheduler();
     } catch (e) {
       console.warn('startScheduleReminderScheduler:', e.message);
+    }
+    try {
+      const { startEventNotificationScheduler } = require('./utils/eventNotifications');
+      startEventNotificationScheduler();
+    } catch (e) {
+      console.warn('startEventNotificationScheduler:', e.message);
     }
     const onListen = () => {
       console.log(`Сервер запущен на порту ${PORT}` + (LISTEN_HOST ? ` (bind: ${LISTEN_HOST})` : ''));

@@ -182,7 +182,20 @@ router.post('/stats/test-result', auth, async (req, res) => {
     stats.lastActivityDate = new Date();
     await stats.save();
 
-    res.json({ message: 'Результат сохранен', result });
+    let eventScore = { added: 0, events: 0 };
+    try {
+      const { recordEventCorrectAnswers } = require('../utils/eventScoring');
+      eventScore = await recordEventCorrectAnswers({
+        userId: req.user.id,
+        testId,
+        results: results || null,
+        answeredAt: new Date()
+      });
+    } catch (eventErr) {
+      console.error('event scoring:', eventErr.message);
+    }
+
+    res.json({ message: 'Результат сохранен', result, eventScore });
   } catch (error) {
     console.error('Ошибка сохранения результата:', error);
     res.status(500).json({ error: 'Ошибка сервера' });

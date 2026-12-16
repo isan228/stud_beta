@@ -19,7 +19,15 @@ const {
   mergeWhere,
   serializeEditor
 } = require('../utils/editorScope');
-const { User, Subject, Test, Question, Answer, TestResult, UserStats, Admin, Editor, EditorAuditLog, ContactMessage, Setting, UserDeviceAlert, News, ChatMessage, PromoCode, BroadcastMessage, UserBroadcastNotification, Transaction, University, Faculty, SubjectFaculty, SubjectCourse, SubscriptionPlan, QuestionTag, QuestionTagMap, ScheduleEntry, Flashcard, FlashcardTagMap, FlashcardTopic, sequelize } = require('../models');
+const { User, Subject, Test, Question, Answer, TestResult, UserStats, Admin, Editor, EditorAuditLog, ContactMessage, Setting, UserDeviceAlert, News, ChatMessage, PromoCode, BroadcastMessage, UserBroadcastNotification, Transaction, University, Faculty, SubjectFaculty, SubjectCourse, SubscriptionPlan, QuestionTag, QuestionTagMap, ScheduleEntry, Flashcard, FlashcardTagMap, FlashcardTopic, Event, EventCorrectAnswer, sequelize } = require('../models');
+const {
+  DEFAULT_EVENT_RULES,
+  DEFAULT_EVENT_PRIZES,
+  getEventLeaderboard,
+  serializeEventPublic,
+  eventPublicStatus
+} = require('../utils/eventScoring');
+const { processEventNotifications } = require('../utils/eventNotifications');
 const { snapshotFromQuestion, logQuestionAudit } = require('../utils/questionAuditLog');
 const { getLoginMethods, saveLoginMethods } = require('../utils/loginMethods');
 const telegramBot = require('../utils/telegramBot');
@@ -1027,6 +1035,200 @@ router.get('/faculty-stats', adminAuth, requireFullAdmin, async (req, res) => {
     });
   } catch (error) {
     console.error('Ошибка faculty-stats:', error);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+function parseEventDate(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function serializeEventAdmin(event, extra = {}) {
+  const now = new Date();
+  return {
+    ...event.toJSON(),
+    status: eventPublicStatus(event, now),
+    public: serializeEventPublic(event, now),
+    ...extra
+  };
+}
+
+// ——— Ивенты / конкурсы ———
+router.get('/events', adminAuth, requireFullAdmin, async (req, res) => {
+  try {
+    const events = await Event.findAll({
+      order: [['startsAt', 'DESC']],
+      limit: 50
+    });
+    const ids = events.map((e) => e.id);
+    let counts = {};
+    if (ids.length) {
+      const rows = await EventCorrectAnswer.findAll({
+        attributes: [
+          'eventId',
+          [sequelize.fn('COUNT', sequelize.fn('DISTINCT', sequelize.col('userId'))), 'participants'],
+          [sequelize.fn('COUNT', sequelize.col('id')), 'answers']
+        ],
+        where: { eventId: { [Op.in]: ids } },
+        group: ['eventId'],
+        raw: true
+      });
+      counts = Object.fromEntries(rows.map((r) => [r.eventId, {
+        participants: Number(r.participants) || 0,
+        answers: Number(r.answers) || 0
+      }]));
+    }
+    res.json({
+      events: events.map((e) => serializeEventAdmin(e, {
+        participants: counts[e.id]?.participants || 0,
+        answers: counts[e.id]?.answers || 0
+      })),
+      defaults: {
+        rules: DEFAULT_EVENT_RULES,
+        prizes: DEFAULT_EVENT_PRIZES
+      }
+    });
+  } catch (error) {
+    console.error('admin events list:', error);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+router.post('/events', adminAuth, requireFullAdmin, [
+  body('title').trim().isLength({ min: 3, max: 300 }).withMessage('Название 3–300 символов'),
+  body('rules').optional({ nullable: true }).isString(),
+  body('prizes').optional({ nullable: true }).isString(),
+  body('startsAt').notEmpty().withMessage('Укажите начало'),
+  body('endsAt').notEmpty().withMessage('Укажите конец'),
+  body('isPublished').optional().isBoolean()
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const startsAt = parseEventDate(req.body.startsAt);
+    const endsAt = parseEventDate(req.body.endsAt);
+    if (!startsAt || !endsAt) {
+      return res.status(400).json({ error: 'Некорректные даты' });
+    }
+    if (endsAt <= startsAt) {
+      return res.status(400).json({ error: 'Конец должен быть позже начала' });
+    }
+
+    const event = await Event.create({
+      title: req.body.title.trim(),
+      rules: (req.body.rules != null && String(req.body.rules).trim())
+        ? String(req.body.rules).trim()
+        : DEFAULT_EVENT_RULES,
+      prizes: (req.body.prizes != null && String(req.body.prizes).trim())
+        ? String(req.body.prizes).trim()
+        : DEFAULT_EVENT_PRIZES,
+      startsAt,
+      endsAt,
+      isPublished: req.body.isPublished !== false && req.body.isPublished !== 'false',
+      createdByAdminId: req.admin.id
+    });
+
+    try {
+      await processEventNotifications({ adminId: req.admin.id });
+    } catch (notifyErr) {
+      console.error('event notify after create:', notifyErr.message);
+    }
+
+    res.status(201).json({ event: serializeEventAdmin(event) });
+  } catch (error) {
+    console.error('admin events create:', error);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+router.put('/events/:id', adminAuth, requireFullAdmin, [
+  body('title').optional().trim().isLength({ min: 3, max: 300 }),
+  body('rules').optional({ nullable: true }).isString(),
+  body('prizes').optional({ nullable: true }).isString(),
+  body('startsAt').optional().notEmpty(),
+  body('endsAt').optional().notEmpty(),
+  body('isPublished').optional().isBoolean()
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const id = parseInt(req.params.id, 10);
+    const event = await Event.findByPk(id);
+    if (!event) return res.status(404).json({ error: 'Ивент не найден' });
+
+    if (req.body.title != null) event.title = String(req.body.title).trim();
+    if (req.body.rules != null) event.rules = String(req.body.rules);
+    if (req.body.prizes != null) event.prizes = String(req.body.prizes);
+    if (req.body.startsAt != null) {
+      const startsAt = parseEventDate(req.body.startsAt);
+      if (!startsAt) return res.status(400).json({ error: 'Некорректная дата начала' });
+      event.startsAt = startsAt;
+      // Если старт сдвинули в будущее — разрешить повторное уведомление
+      if (startsAt > new Date()) event.startNotifiedAt = null;
+    }
+    if (req.body.endsAt != null) {
+      const endsAt = parseEventDate(req.body.endsAt);
+      if (!endsAt) return res.status(400).json({ error: 'Некорректная дата конца' });
+      event.endsAt = endsAt;
+      if (endsAt > new Date()) event.endNotifiedAt = null;
+    }
+    if (req.body.isPublished != null) {
+      event.isPublished = req.body.isPublished === true || req.body.isPublished === 'true';
+    }
+    if (new Date(event.endsAt) <= new Date(event.startsAt)) {
+      return res.status(400).json({ error: 'Конец должен быть позже начала' });
+    }
+
+    await event.save();
+
+    try {
+      await processEventNotifications({ adminId: req.admin.id });
+    } catch (notifyErr) {
+      console.error('event notify after update:', notifyErr.message);
+    }
+
+    res.json({ event: serializeEventAdmin(event) });
+  } catch (error) {
+    console.error('admin events update:', error);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+router.delete('/events/:id', adminAuth, requireFullAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const event = await Event.findByPk(id);
+    if (!event) return res.status(404).json({ error: 'Ивент не найден' });
+    await EventCorrectAnswer.destroy({ where: { eventId: id } });
+    await event.destroy();
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('admin events delete:', error);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+router.get('/events/:id/leaderboard', adminAuth, requireFullAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const event = await Event.findByPk(id);
+    if (!event) return res.status(404).json({ error: 'Ивент не найден' });
+    const limit = Math.min(parseInt(req.query.limit, 10) || 200, 500);
+    const { leaderboard } = await getEventLeaderboard(id, { limit });
+    res.json({
+      event: serializeEventAdmin(event),
+      leaderboard
+    });
+  } catch (error) {
+    console.error('admin events leaderboard:', error);
     res.status(500).json({ error: 'Ошибка сервера' });
   }
 });

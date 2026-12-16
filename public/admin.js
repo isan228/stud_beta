@@ -4479,6 +4479,9 @@ function setupAdminEventListeners() {
     }
     document.getElementById('facultyStatsUniversity')?.addEventListener('change', loadFacultyStats);
 
+    document.getElementById('eventForm')?.addEventListener('submit', saveAdminEvent);
+    document.getElementById('eventResetBtn')?.addEventListener('click', resetEventForm);
+
     const analyticsLoadBtn = document.getElementById('analyticsLoadBtn');
     if (analyticsLoadBtn) {
         analyticsLoadBtn.addEventListener('click', loadAdminAnalytics);
@@ -8859,6 +8862,9 @@ function switchTab(tabName, usmleSection) {
         case 'facultyStats':
             loadFacultyStats();
             break;
+        case 'events':
+            loadAdminEvents();
+            break;
     }
 }
 
@@ -9007,6 +9013,262 @@ async function loadFacultyStats() {
     } catch (e) {
         console.error('loadFacultyStats:', e);
         showNotification('Ошибка соединения', 'error');
+    }
+}
+
+let adminEventDefaults = { rules: '', prizes: '' };
+
+function toDatetimeLocalValue(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function eventStatusLabel(status) {
+    if (status === 'running') return 'Идёт';
+    if (status === 'upcoming') return 'Скоро';
+    if (status === 'ended') return 'Завершён';
+    return status || '—';
+}
+
+function resetEventForm() {
+    const idEl = document.getElementById('eventEditId');
+    const titleEl = document.getElementById('eventTitle');
+    const startsEl = document.getElementById('eventStartsAt');
+    const endsEl = document.getElementById('eventEndsAt');
+    const rulesEl = document.getElementById('eventRules');
+    const prizesEl = document.getElementById('eventPrizes');
+    const pubEl = document.getElementById('eventPublished');
+    const saveBtn = document.getElementById('eventSaveBtn');
+    if (idEl) idEl.value = '';
+    if (titleEl) titleEl.value = '';
+    if (startsEl) startsEl.value = '';
+    if (endsEl) endsEl.value = '';
+    if (rulesEl) rulesEl.value = adminEventDefaults.rules || '';
+    if (prizesEl) prizesEl.value = adminEventDefaults.prizes || '';
+    if (pubEl) pubEl.checked = true;
+    if (saveBtn) saveBtn.textContent = 'Создать ивент';
+    const wrap = document.getElementById('eventLeaderboardWrap');
+    if (wrap) wrap.style.display = 'none';
+}
+
+function fillEventForm(event) {
+    if (!event) return;
+    document.getElementById('eventEditId').value = event.id;
+    document.getElementById('eventTitle').value = event.title || '';
+    document.getElementById('eventStartsAt').value = toDatetimeLocalValue(event.startsAt);
+    document.getElementById('eventEndsAt').value = toDatetimeLocalValue(event.endsAt);
+    document.getElementById('eventRules').value = event.rules || '';
+    document.getElementById('eventPrizes').value = event.prizes || '';
+    document.getElementById('eventPublished').checked = event.isPublished !== false;
+    document.getElementById('eventSaveBtn').textContent = 'Сохранить изменения';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function loadAdminEvents() {
+    const list = document.getElementById('eventsList');
+    if (!list) return;
+    list.innerHTML = '<p style="color:var(--text-secondary);">Загрузка…</p>';
+    try {
+        const response = await fetch(`${ADMIN_API_URL}/events`, {
+            headers: { 'Authorization': `Bearer ${currentAdminToken}` }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            list.innerHTML = `<p style="color:var(--danger-color);">${data.error || 'Ошибка загрузки'}</p>`;
+            return;
+        }
+        if (data.defaults) {
+            adminEventDefaults = data.defaults;
+            const rulesEl = document.getElementById('eventRules');
+            const prizesEl = document.getElementById('eventPrizes');
+            if (rulesEl && !document.getElementById('eventEditId')?.value && !rulesEl.value) {
+                rulesEl.value = adminEventDefaults.rules || '';
+            }
+            if (prizesEl && !document.getElementById('eventEditId')?.value && !prizesEl.value) {
+                prizesEl.value = adminEventDefaults.prizes || '';
+            }
+        }
+        const events = data.events || [];
+        if (!events.length) {
+            list.innerHTML = '<p style="color:var(--text-secondary);">Ивентов пока нет. Создайте первый выше.</p>';
+            return;
+        }
+        list.innerHTML = `
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Название</th>
+                        <th>Статус</th>
+                        <th>Период</th>
+                        <th>Участники</th>
+                        <th>Ответы</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${events.map((e) => `
+                        <tr>
+                            <td>${e.id}</td>
+                            <td>
+                                <strong>${escapeHtml(e.title || '')}</strong>
+                                ${e.isPublished === false ? '<br><span style="color:var(--text-secondary);font-size:0.85rem;">скрыт</span>' : ''}
+                            </td>
+                            <td>${eventStatusLabel(e.status)}</td>
+                            <td style="white-space:nowrap;font-size:0.88rem;">
+                                ${escapeHtml(new Date(e.startsAt).toLocaleString('ru-RU'))}<br>
+                                → ${escapeHtml(new Date(e.endsAt).toLocaleString('ru-RU'))}
+                            </td>
+                            <td>${e.participants || 0}</td>
+                            <td>${e.answers || 0}</td>
+                            <td style="white-space:nowrap;">
+                                <button type="button" class="btn btn-secondary btn-sm" data-event-edit="${e.id}">Изменить</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-event-lb="${e.id}">Рейтинг</button>
+                                <button type="button" class="btn btn-danger btn-sm" data-event-del="${e.id}">Удалить</button>
+                            </td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+        list.querySelectorAll('[data-event-edit]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const ev = events.find((x) => String(x.id) === btn.getAttribute('data-event-edit'));
+                fillEventForm(ev);
+            });
+        });
+        list.querySelectorAll('[data-event-lb]').forEach((btn) => {
+            btn.addEventListener('click', () => loadAdminEventLeaderboard(btn.getAttribute('data-event-lb')));
+        });
+        list.querySelectorAll('[data-event-del]').forEach((btn) => {
+            btn.addEventListener('click', () => deleteAdminEvent(btn.getAttribute('data-event-del')));
+        });
+    } catch (e) {
+        console.error('loadAdminEvents:', e);
+        list.innerHTML = '<p style="color:var(--danger-color);">Ошибка соединения</p>';
+    }
+}
+
+async function saveAdminEvent(ev) {
+    ev.preventDefault();
+    const id = document.getElementById('eventEditId')?.value || '';
+    const payload = {
+        title: document.getElementById('eventTitle')?.value?.trim() || '',
+        startsAt: document.getElementById('eventStartsAt')?.value
+            ? new Date(document.getElementById('eventStartsAt').value).toISOString()
+            : null,
+        endsAt: document.getElementById('eventEndsAt')?.value
+            ? new Date(document.getElementById('eventEndsAt').value).toISOString()
+            : null,
+        rules: document.getElementById('eventRules')?.value || '',
+        prizes: document.getElementById('eventPrizes')?.value || '',
+        isPublished: !!document.getElementById('eventPublished')?.checked
+    };
+    if (!payload.title || !payload.startsAt || !payload.endsAt) {
+        showNotification('Заполните название и даты', 'error');
+        return;
+    }
+    try {
+        const response = await fetch(id ? `${ADMIN_API_URL}/events/${id}` : `${ADMIN_API_URL}/events`, {
+            method: id ? 'PUT' : 'POST',
+            headers: {
+                'Authorization': `Bearer ${currentAdminToken}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            const msg = data.error || data.errors?.[0]?.msg || 'Не удалось сохранить ивент';
+            showNotification(msg, 'error');
+            return;
+        }
+        showNotification(id ? 'Ивент обновлён' : 'Ивент создан', 'success');
+        resetEventForm();
+        loadAdminEvents();
+    } catch (e) {
+        console.error('saveAdminEvent:', e);
+        showNotification('Ошибка соединения', 'error');
+    }
+}
+
+async function deleteAdminEvent(id) {
+    if (!id || !confirm('Удалить ивент и все очки участников?')) return;
+    try {
+        const response = await fetch(`${ADMIN_API_URL}/events/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${currentAdminToken}` }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            showNotification(data.error || 'Не удалось удалить', 'error');
+            return;
+        }
+        showNotification('Ивент удалён', 'success');
+        if (String(document.getElementById('eventEditId')?.value) === String(id)) {
+            resetEventForm();
+        }
+        loadAdminEvents();
+    } catch (e) {
+        console.error('deleteAdminEvent:', e);
+        showNotification('Ошибка соединения', 'error');
+    }
+}
+
+async function loadAdminEventLeaderboard(id) {
+    const wrap = document.getElementById('eventLeaderboardWrap');
+    const title = document.getElementById('eventLeaderboardTitle');
+    const list = document.getElementById('eventLeaderboardList');
+    if (!wrap || !list) return;
+    wrap.style.display = 'block';
+    list.innerHTML = '<p style="color:var(--text-secondary);">Загрузка рейтинга…</p>';
+    try {
+        const response = await fetch(`${ADMIN_API_URL}/events/${id}/leaderboard?limit=200`, {
+            headers: { 'Authorization': `Bearer ${currentAdminToken}` }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            list.innerHTML = `<p style="color:var(--danger-color);">${data.error || 'Ошибка'}</p>`;
+            return;
+        }
+        if (title) title.textContent = `Рейтинг: ${data.event?.title || ('#' + id)}`;
+        const rows = data.leaderboard || [];
+        if (!rows.length) {
+            list.innerHTML = '<p style="color:var(--text-secondary);">Пока нет засчитанных ответов</p>';
+            return;
+        }
+        list.innerHTML = `
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Пользователь</th>
+                        <th>Университет</th>
+                        <th>Факультет</th>
+                        <th>Курс</th>
+                        <th>Очки</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rows.map((r) => `
+                        <tr>
+                            <td>${r.rank}</td>
+                            <td>${escapeHtml(r.username || '—')} <span style="color:var(--text-secondary);">#${r.userId}</span></td>
+                            <td>${escapeHtml(r.universityName || '—')}</td>
+                            <td>${escapeHtml(r.facultyName || '—')}</td>
+                            <td>${r.course || '—'}</td>
+                            <td><strong>${r.score}</strong></td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    } catch (e) {
+        console.error('loadAdminEventLeaderboard:', e);
+        list.innerHTML = '<p style="color:var(--danger-color);">Ошибка соединения</p>';
     }
 }
 

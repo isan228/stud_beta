@@ -106,6 +106,10 @@
                                 <span class="admin-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V9M9 19V5M14 19v-7M19 19V7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><path d="M3 19h18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></span>
                                 <span class="admin-tab-label">Факул. статистика</span>
                             </button>
+                            <button type="button" class="admin-tab" data-tab="events" data-title="Ивенты">
+                                <span class="admin-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 7V3M16 7V3M4 11h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="m9 15 2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                                <span class="admin-tab-label">Ивенты</span>
+                            </button>
                         </div>
 
                         <div class="admin-nav-group">
@@ -1394,6 +1398,52 @@
                         </div>
                     </div>
                     <div id="facultyStatsList" class="admin-table-container" style="margin-top:1.25rem;"></div>
+                </div>
+
+                <div id="eventsTab" class="admin-tab-content">
+                    <div class="admin-section-header">
+                        <h2>Ивенты / конкурсы</h2>
+                        <p class="page-description" style="margin:0;">Общий рейтинг по уникальным правильным ответам. Уведомления о старте и финише уходят всем пользователям.</p>
+                    </div>
+                    <form id="eventForm" class="admin-form" style="display:grid;gap:0.85rem;max-width:820px;">
+                        <input type="hidden" id="eventEditId" value="">
+                        <div class="form-group" style="margin:0;">
+                            <label for="eventTitle">Название</label>
+                            <input type="text" id="eventTitle" class="form-group input" maxlength="300" required placeholder="🏆 Первый зимний кубок КГМА от STUD.KG">
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;">
+                            <div class="form-group" style="margin:0;">
+                                <label for="eventStartsAt">Начало</label>
+                                <input type="datetime-local" id="eventStartsAt" class="form-group input" required>
+                            </div>
+                            <div class="form-group" style="margin:0;">
+                                <label for="eventEndsAt">Конец</label>
+                                <input type="datetime-local" id="eventEndsAt" class="form-group input" required>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label for="eventRules">Правила</label>
+                            <textarea id="eventRules" class="form-group input" rows="12" placeholder="Правила участия"></textarea>
+                        </div>
+                        <div class="form-group" style="margin:0;">
+                            <label for="eventPrizes">Призы</label>
+                            <textarea id="eventPrizes" class="form-group input" rows="5" placeholder="Призовой фонд"></textarea>
+                        </div>
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:600;">
+                            <input type="checkbox" id="eventPublished" checked>
+                            Опубликован (виден пользователям)
+                        </label>
+                        <div style="display:flex;flex-wrap:wrap;gap:0.6rem;">
+                            <button type="submit" class="btn btn-primary" id="eventSaveBtn">Создать ивент</button>
+                            <button type="button" class="btn btn-secondary" id="eventResetBtn">Сбросить форму</button>
+                            <a href="/event" class="btn btn-secondary" target="_blank" rel="noopener">Открыть страницу /event</a>
+                        </div>
+                    </form>
+                    <div id="eventsList" class="admin-table-container" style="margin-top:1.5rem;"></div>
+                    <div id="eventLeaderboardWrap" style="margin-top:1.25rem;display:none;">
+                        <h3 id="eventLeaderboardTitle" style="margin:0 0 0.75rem;">Рейтинг ивента</h3>
+                        <div id="eventLeaderboardList" class="admin-table-container"></div>
+                    </div>
                 </div>
 
                 <div id="analyticsTab" class="admin-tab-content">
@@ -2852,7 +2902,7 @@
 
     <div id="notification" class="notification"></div>
     <script src="question-image-form.js"></script>
-    <script src="admin.js?v=20261216a"></script>
+    <script src="admin.js?v=20261216b"></script>
     <script src="admin-mail.js"></script>
     <!-- app.js не нужен на странице админки, чтобы избежать конфликтов -->
 </body>

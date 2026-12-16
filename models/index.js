@@ -35,6 +35,8 @@ const FlashcardTopic = require('./FlashcardTopic');
 const FaceProfile = require('./FaceProfile');
 const TelegramLink = require('./TelegramLink');
 const EmailVerification = require('./EmailVerification');
+const Event = require('./Event');
+const EventCorrectAnswer = require('./EventCorrectAnswer');
 
 // Определение связей
 User.hasMany(TestResult, { foreignKey: 'userId', as: 'TestResults' });
@@ -178,6 +180,13 @@ ScheduleEntry.belongsTo(University, { foreignKey: 'universityId', as: 'Universit
 Faculty.hasMany(ScheduleEntry, { foreignKey: 'facultyId', as: 'ScheduleEntries', onDelete: 'CASCADE' });
 ScheduleEntry.belongsTo(Faculty, { foreignKey: 'facultyId', as: 'Faculty' });
 
+Event.hasMany(EventCorrectAnswer, { foreignKey: 'eventId', as: 'CorrectAnswers', onDelete: 'CASCADE' });
+EventCorrectAnswer.belongsTo(Event, { foreignKey: 'eventId', as: 'Event' });
+User.hasMany(EventCorrectAnswer, { foreignKey: 'userId', as: 'EventCorrectAnswers', onDelete: 'CASCADE' });
+EventCorrectAnswer.belongsTo(User, { foreignKey: 'userId', as: 'User' });
+Admin.hasMany(Event, { foreignKey: 'createdByAdminId', as: 'Events' });
+Event.belongsTo(Admin, { foreignKey: 'createdByAdminId', as: 'CreatedByAdmin' });
+
 module.exports = {
   sequelize,
   User,
@@ -215,6 +224,8 @@ module.exports = {
   FlashcardTopic,
   FaceProfile,
   TelegramLink,
-  EmailVerification
+  EmailVerification,
+  Event,
+  EventCorrectAnswer
 };
 
