@@ -23,8 +23,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" href="/img/logo-128.webp" as="image" type="image/webp">
-    <link rel="preload" href="styles.css?v=20261216c" as="style">
-    <link rel="stylesheet" href="styles.css?v=20261216c">
+    <link rel="preload" href="styles.css?v=20261216d" as="style">
+    <link rel="stylesheet" href="styles.css?v=20261216d">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap"></noscript>
 
@@ -119,7 +119,7 @@
                     <span class="home-event-promo-timer-label" id="homeEventTimerLabel">До начала</span>
                     <span class="home-event-promo-timer-value" id="homeEventTimerValue">—</span>
                 </div>
-                <a href="/event" class="btn btn-large btn-primary" id="homeEventBtn">Перейти к ивенту</a>
+                <a href="/event" class="btn btn-large btn-primary is-disabled" id="homeEventBtn" aria-disabled="true" tabindex="-1">Перейти к ивенту</a>
             </div>
         </section>
 
@@ -263,7 +263,7 @@
         </div>
     </div>
 
-    <script defer src="app.js?v=20261216c"></script>
+    <script defer src="app.js?v=20261216d"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             initTheme();

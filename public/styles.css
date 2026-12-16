@@ -10530,6 +10530,19 @@ body.has-bottom-nav .footer {
     color: var(--text-color);
 }
 
+#homeEventBtn.is-disabled,
+#homeEventBtn.is-disabled:hover,
+#homeEventBtn.is-disabled:focus {
+    background: #94a3b8 !important;
+    border-color: #94a3b8 !important;
+    color: #f8fafc !important;
+    box-shadow: none !important;
+    cursor: not-allowed;
+    pointer-events: none;
+    opacity: 0.85;
+    transform: none !important;
+}
+
 body.home-logged-in .home-event-promo {
     margin-top: 0.35rem;
 }

@@ -3150,6 +3150,22 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         homeEventPromoData = null;
     }
 
+    function setHomepageEventBtnActive(active) {
+        const btn = document.getElementById('homeEventBtn');
+        if (!btn) return;
+        if (active) {
+            btn.classList.remove('is-disabled');
+            btn.removeAttribute('aria-disabled');
+            btn.setAttribute('href', '/event');
+            btn.tabIndex = 0;
+        } else {
+            btn.classList.add('is-disabled');
+            btn.setAttribute('aria-disabled', 'true');
+            btn.removeAttribute('href');
+            btn.tabIndex = -1;
+        }
+    }
+
     function tickHomepageEventPromo() {
         const event = homeEventPromoData;
         if (!event) return hideHomepageEventPromo();
@@ -3170,6 +3186,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         }
 
         if (now < start) {
+            setHomepageEventBtnActive(false);
             if (badge) {
                 badge.textContent = 'Скоро';
                 badge.classList.remove('is-live');
@@ -3199,6 +3216,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         }
 
         // Идёт
+        setHomepageEventBtnActive(true);
         if (badge) {
             badge.textContent = 'Идёт сейчас';
             badge.classList.add('is-live');
