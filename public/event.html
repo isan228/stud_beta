@@ -12,7 +12,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Ивент - stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261215i">
+    <link rel="stylesheet" href="styles.css?v=20261216f">
     <style>
         body.event-body {
             min-height: 100vh;
@@ -84,14 +84,30 @@
             justify-content: space-between;
         }
         .event-me strong { font-size: 1.25rem; }
-        .event-grid {
-            display: grid;
-            grid-template-columns: 1.2fr 0.8fr;
-            gap: 1.1rem;
+        .event-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--border-light);
+            padding-bottom: 0.75rem;
         }
-        @media (max-width: 860px) {
-            .event-grid { grid-template-columns: 1fr; }
+        .event-tab {
+            border: 1px solid var(--border-color);
+            background: var(--card-bg);
+            color: var(--text-primary);
+            border-radius: 10px;
+            padding: 0.55rem 1rem;
+            font-size: 0.92rem;
+            font-weight: 650;
+            cursor: pointer;
         }
+        .event-tab.is-active {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            color: #fff;
+        }
+        .event-tab-panel { display: none; }
+        .event-tab-panel.is-active { display: block; }
         .event-panel {
             background: var(--card-bg);
             border: 1px solid var(--border-light);
@@ -104,12 +120,21 @@
             font-size: 1.15rem;
             letter-spacing: -0.02em;
         }
+        .event-rules-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.1rem;
+        }
+        @media (max-width: 760px) {
+            .event-rules-grid { grid-template-columns: 1fr; }
+        }
         .event-text {
             white-space: pre-wrap;
             line-height: 1.55;
             color: var(--text-primary);
             font-size: 0.95rem;
             margin: 0;
+            font-family: inherit;
         }
         .event-table-wrap { overflow-x: auto; }
         .event-table {
@@ -161,8 +186,9 @@
                 <h1 id="eventTitle">Ивент</h1>
                 <p class="event-lead" id="eventLead">Загрузка…</p>
                 <div class="event-cta">
-                    <a href="/tests" class="btn btn-primary">Решать тесты</a>
-                    <a href="/rating" class="btn btn-secondary">Обычный рейтинг</a>
+                    <a href="/tests" class="btn btn-primary" id="eventSolveBtn">Решать тесты</a>
+                    <button type="button" class="btn btn-secondary" id="eventOpenRulesBtn">Правила и призы</button>
+                    <button type="button" class="btn btn-secondary" id="eventOpenRatingBtn">Рейтинг</button>
                 </div>
             </div>
         </section>
@@ -181,9 +207,14 @@
                 <div style="color:var(--text-secondary);font-size:0.88rem;">Только уникальные правильные ответы</div>
             </div>
 
-            <div class="event-grid">
+            <div class="event-tabs" role="tablist">
+                <button type="button" class="event-tab is-active" data-event-tab="rating" role="tab">Рейтинг</button>
+                <button type="button" class="event-tab" data-event-tab="rules" role="tab">Правила и вознаграждения</button>
+            </div>
+
+            <div class="event-tab-panel is-active" id="eventPanelRating" data-event-panel="rating">
                 <div class="event-panel">
-                    <h2>Рейтинг</h2>
+                    <h2>Общий рейтинг</h2>
                     <p class="event-empty" id="eventLbEmpty" style="display:none;">Пока нет участников с засчитанными ответами</p>
                     <div class="event-table-wrap">
                         <table class="event-table" id="eventLbTable" style="display:none;">
@@ -200,9 +231,12 @@
                         </table>
                     </div>
                 </div>
-                <div style="display:grid;gap:1.1rem;">
+            </div>
+
+            <div class="event-tab-panel" id="eventPanelRules" data-event-panel="rules">
+                <div class="event-rules-grid">
                     <div class="event-panel">
-                        <h2>Призы</h2>
+                        <h2>Вознаграждения</h2>
                         <pre class="event-text" id="eventPrizes">—</pre>
                     </div>
                     <div class="event-panel">
@@ -215,7 +249,7 @@
     </div>
 </main>
 
-<script src="app.js?v=20261216b"></script>
+<script src="app.js?v=20261216e"></script>
 <script>
 (function () {
     const API = '/api';
@@ -254,6 +288,29 @@
         return '';
     }
 
+    function setEventTab(tab) {
+        const name = (tab === 'rules' || tab === 'prizes') ? 'rules' : 'rating';
+        document.querySelectorAll('.event-tab').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.getAttribute('data-event-tab') === name);
+        });
+        document.querySelectorAll('.event-tab-panel').forEach((panel) => {
+            panel.classList.toggle('is-active', panel.getAttribute('data-event-panel') === name);
+        });
+        const hash = name === 'rules' ? '#rules' : '#rating';
+        if (location.hash !== hash) {
+            history.replaceState(null, '', hash);
+        }
+        if (name === 'rules') {
+            document.getElementById('eventPanelRules')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    function tabFromHash() {
+        const h = (location.hash || '').toLowerCase();
+        if (h === '#rules' || h === '#prizes' || h === '#rewards') return 'rules';
+        return 'rating';
+    }
+
     function updateTimer() {
         if (!currentEvent) return;
         const now = Date.now();
@@ -287,9 +344,20 @@
         document.getElementById('eventStatusPills').innerHTML = statusPill(event.status);
         document.getElementById('eventRules').textContent = event.rules || '—';
         document.getElementById('eventPrizes').textContent = event.prizes || '—';
+        const solveBtn = document.getElementById('eventSolveBtn');
+        if (solveBtn) {
+            if (event.status === 'running') {
+                solveBtn.style.display = '';
+            } else if (event.status === 'upcoming') {
+                solveBtn.style.display = 'none';
+            } else {
+                solveBtn.style.display = 'none';
+            }
+        }
         updateTimer();
         if (timerId) clearInterval(timerId);
         timerId = setInterval(updateTimer, 1000);
+        setEventTab(tabFromHash() || (event.status === 'upcoming' ? 'rules' : 'rating'));
     }
 
     function renderLeaderboard(payload) {
@@ -349,6 +417,13 @@
             document.getElementById('eventLead').textContent = 'Не удалось загрузить ивент. Обновите страницу.';
         }
     }
+
+    document.querySelectorAll('.event-tab').forEach((btn) => {
+        btn.addEventListener('click', () => setEventTab(btn.getAttribute('data-event-tab')));
+    });
+    document.getElementById('eventOpenRulesBtn')?.addEventListener('click', () => setEventTab('rules'));
+    document.getElementById('eventOpenRatingBtn')?.addEventListener('click', () => setEventTab('rating'));
+    window.addEventListener('hashchange', () => setEventTab(tabFromHash()));
 
     load();
     setInterval(load, 60000);

@@ -10567,6 +10567,19 @@ body.has-bottom-nav .footer {
     color: #0f172a;
 }
 
+.home-event-promo-rules-link {
+    color: rgba(186, 230, 253, 0.95);
+    font-size: 0.92rem;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    text-align: center;
+}
+
+.home-event-promo-rules-link:hover {
+    color: #fff;
+}
+
 #homeEventBtn.is-disabled,
 #homeEventBtn.is-disabled:hover,
 #homeEventBtn.is-disabled:focus {

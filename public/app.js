@@ -3153,16 +3153,24 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
 
     function setHomepageEventBtnActive(active) {
         const btn = document.getElementById('homeEventBtn');
+        const rulesLink = document.getElementById('homeEventRulesLink');
+        if (rulesLink) {
+            rulesLink.hidden = false;
+            rulesLink.setAttribute('href', '/event#rules');
+        }
         if (!btn) return;
         if (active) {
             btn.classList.remove('is-disabled');
             btn.removeAttribute('aria-disabled');
-            btn.setAttribute('href', '/event');
+            btn.setAttribute('href', '/event#rating');
+            btn.textContent = 'Рейтинг и правила';
             btn.tabIndex = 0;
+            if (rulesLink) rulesLink.hidden = true;
         } else {
             btn.classList.add('is-disabled');
             btn.setAttribute('aria-disabled', 'true');
             btn.removeAttribute('href');
+            btn.textContent = 'Перейти к ивенту';
             btn.tabIndex = -1;
         }
     }
