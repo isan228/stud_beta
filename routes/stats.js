@@ -189,7 +189,8 @@ router.post('/stats/test-result', auth, async (req, res) => {
         userId: req.user.id,
         testId,
         results: results || null,
-        answeredAt: new Date()
+        answeredAt: result.createdAt || new Date(),
+        excludeResultId: result.id
       });
     } catch (eventErr) {
       console.error('event scoring:', eventErr.message);

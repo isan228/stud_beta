@@ -4,10 +4,10 @@ const DEFAULT_EVENT_RULES = `Правила участия
 
 1. Система подсчета правильных ответов
 
-Каждый уникальный вопрос засчитывается только один раз при правильном ответе
+В рейтинг ивента идут только вопросы, которые вы раньше не решали на платформе
 
-* Если ответили неправильно, можете попробовать снова
-* Как только ответили правильно, вопрос засчитывается
+* Если вопрос уже встречался вам раньше — правильно или неправильно — он не даёт очков в ивенте
+* Очко засчитывается только при первом правильном ответе на новый для вас вопрос
 * Повторные правильные ответы на тот же вопрос не увеличивают результат
 
 2. Один аккаунт — одно устройство
@@ -27,9 +27,9 @@ const DEFAULT_EVENT_RULES = `Правила участия
 
 Можно решать абсолютно любые тесты, независимо от факультета, курса или дисциплины
 
-Главный принцип: чем больше уникальных вопросов вы правильно решите, тем выше будет ваш результат в конкурсе
+Главный принцип: чем больше новых уникальных вопросов вы правильно решите, тем выше будет ваш результат в конкурсе
 
-Повторное прохождение уже правильно решенных вопросов дополнительных очков не приносит`;
+Уже встречавшиеся вопросы (решённые верно или с ошибкой) в очки ивента не входят`;
 
 const DEFAULT_EVENT_PRIZES = `Призовой фонд
 
@@ -52,6 +52,58 @@ function extractCorrectQuestionIds(results) {
   return [...new Set(ids)];
 }
 
+function collectSeenQuestionIdsFromRow(row) {
+  const seen = new Set();
+  const pushKey = (key) => {
+    const qid = parseInt(key, 10);
+    if (Number.isFinite(qid) && qid > 0) seen.add(qid);
+  };
+
+  const results = row?.results;
+  if (results && typeof results === 'object') {
+    // Любой исход в results (верно/неверно) = вопрос уже встречался
+    for (const key of Object.keys(results)) {
+      pushKey(key);
+    }
+  }
+
+  const answers = row?.answers;
+  if (answers && typeof answers === 'object') {
+    for (const key of Object.keys(answers)) {
+      if (key === '__meta') continue;
+      pushKey(key);
+    }
+  }
+
+  return seen;
+}
+
+/**
+ * Вопросы, которые пользователь уже встречал до текущей попытки
+ * (правильно или неправильно — неважно).
+ */
+async function getPreviouslySeenQuestionIds(userId, { excludeResultId = null } = {}) {
+  const { TestResult } = require('../models');
+  const where = { userId };
+  if (excludeResultId) {
+    where.id = { [Op.ne]: excludeResultId };
+  }
+
+  const rows = await TestResult.findAll({
+    where,
+    attributes: ['id', 'answers', 'results'],
+    raw: true
+  });
+
+  const seen = new Set();
+  for (const row of rows) {
+    for (const qid of collectSeenQuestionIdsFromRow(row)) {
+      seen.add(qid);
+    }
+  }
+  return seen;
+}
+
 async function getRunningEvents(now = new Date()) {
   const { Event } = require('../models');
   return Event.findAll({
@@ -66,14 +118,34 @@ async function getRunningEvents(now = new Date()) {
 
 /**
  * Засчитать уникальные правильные ответы во все активные ивенты.
- * @returns {{ added: number, events: number }}
+ * Не засчитывает вопросы, которые пользователь уже встречал раньше
+ * (верно или с ошибкой — без разницы).
+ * @returns {{ added: number, events: number, skippedSeen: number }}
  */
-async function recordEventCorrectAnswers({ userId, testId, results, answeredAt = new Date() }) {
-  const questionIds = extractCorrectQuestionIds(results);
-  if (!userId || !questionIds.length) return { added: 0, events: 0 };
+async function recordEventCorrectAnswers({
+  userId,
+  testId,
+  results,
+  answeredAt = new Date(),
+  excludeResultId = null
+}) {
+  const correctIds = extractCorrectQuestionIds(results);
+  if (!userId || !correctIds.length) {
+    return { added: 0, events: 0, skippedSeen: 0 };
+  }
 
   const events = await getRunningEvents(answeredAt);
-  if (!events.length) return { added: 0, events: 0 };
+  if (!events.length) {
+    return { added: 0, events: 0, skippedSeen: 0 };
+  }
+
+  const previouslySeen = await getPreviouslySeenQuestionIds(userId, { excludeResultId });
+  const questionIds = correctIds.filter((qid) => !previouslySeen.has(qid));
+  const skippedSeen = correctIds.length - questionIds.length;
+
+  if (!questionIds.length) {
+    return { added: 0, events: events.length, skippedSeen };
+  }
 
   const sequelize = require('../config/database');
   const { QueryTypes } = require('sequelize');
@@ -107,7 +179,7 @@ async function recordEventCorrectAnswers({ userId, testId, results, answeredAt =
     added += Array.isArray(inserted) ? inserted.length : 0;
   }
 
-  return { added, events: events.length };
+  return { added, events: events.length, skippedSeen };
 }
 
 async function getEventLeaderboard(eventId, { limit = 100, userId = null } = {}) {
@@ -241,6 +313,7 @@ module.exports = {
   DEFAULT_EVENT_RULES,
   DEFAULT_EVENT_PRIZES,
   extractCorrectQuestionIds,
+  getPreviouslySeenQuestionIds,
   getRunningEvents,
   recordEventCorrectAnswers,
   getEventLeaderboard,
