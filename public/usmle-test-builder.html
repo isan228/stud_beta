@@ -596,7 +596,7 @@
 </main>
 
 <div id="notification" class="notification"></div>
-<script defer src="app.js?v=20261215m"></script>
+<script defer src="app.js?v=20261216i"></script>
 <script src="usmle-app.js"></script>
 <script>
     const API_URL = '/api';
@@ -868,6 +868,7 @@
 
             const useTimer = testMode === 'standard';
             const timerMins = parseInt(document.getElementById('usmleTimerMinutes')?.value || '60') || 60;
+            try { sessionStorage.removeItem('testSessionProgress'); } catch (_) { /* ignore */ }
             sessionStorage.setItem('testData', JSON.stringify({
                 testId: currentTestId,
                 questions,

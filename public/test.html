@@ -272,7 +272,7 @@
     <script src="usmle-linked-question.js"></script>
     <script src="usmle-annotations.js"></script>
     <script src="usmle-lab-values.js"></script>
-    <script defer src="app.js?v=20261215m"></script>
+    <script defer src="app.js?v=20261216i"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             // Инициализация темы и пользователя
@@ -327,14 +327,24 @@
                             const progressRaw = sessionStorage.getItem('testSessionProgress');
                             if (progressRaw) {
                                 const progress = JSON.parse(progressRaw);
-                                if (progress && typeof progress === 'object') {
+                                const sameSession = progress
+                                    && typeof progress === 'object'
+                                    && Number(progress.testId) === Number(data.testId)
+                                    && Number(progress.startTime) === Number(data.startTime);
+                                if (sameSession) {
                                     if (progress.answers) window.currentAnswers = progress.answers;
                                     if (progress.instantFeedbackLockedQuestions) {
                                         window.instantFeedbackLockedQuestions = progress.instantFeedbackLockedQuestions;
                                     }
                                     if (Number.isFinite(progress.questionIndex)) {
-                                        window.currentQuestionIndex = progress.questionIndex;
+                                        const maxIdx = Math.max(0, (data.questions?.length || 1) - 1);
+                                        window.currentQuestionIndex = Math.min(
+                                            Math.max(0, Number(progress.questionIndex) || 0),
+                                            maxIdx
+                                        );
                                     }
+                                } else {
+                                    sessionStorage.removeItem('testSessionProgress');
                                 }
                             }
                         } catch (_) { /* ignore */ }

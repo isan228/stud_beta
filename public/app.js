@@ -3557,6 +3557,10 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             questionTimes = {};
             _questionViewStart = Date.now();
 
+            // Новый запуск — не подтягивать ответы/индекс прошлой сессии (иначе «решённые/правильные»
+            // сразу уводят в разбор через stale testSessionProgress).
+            try { sessionStorage.removeItem('testSessionProgress'); } catch (_) { /* ignore */ }
+
             // Сохраняем данные теста в sessionStorage для загрузки на странице теста
             sessionStorage.setItem('testData', JSON.stringify({
                 testId: currentTestId,
@@ -5244,6 +5248,8 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
 
         try {
             sessionStorage.setItem('testSessionProgress', JSON.stringify({
+                testId: currentTestId || window.currentTestId || null,
+                startTime: testStartTime || null,
                 answers: currentAnswers,
                 instantFeedbackLockedQuestions,
                 questionIndex: currentQuestionIndex
@@ -6115,6 +6121,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             questionTimes = {};
             _questionViewStart = Date.now();
             currentTestId = null; // Специальный тест из избранного
+            try { sessionStorage.removeItem('testSessionProgress'); } catch (_) { /* ignore */ }
 
             // Сохраняем данные теста в sessionStorage для загрузки на странице теста
             sessionStorage.setItem('testData', JSON.stringify({
