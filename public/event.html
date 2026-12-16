@@ -330,7 +330,7 @@
 
     async function load() {
         try {
-            const curRes = await fetch(`${API}/events/current`);
+            const curRes = await fetch(`${API}/events/current?includeEnded=1`);
             const curData = await curRes.json().catch(() => ({}));
             const event = curData.event;
             if (!event) {

@@ -44,10 +44,16 @@ router.get('/', async (req, res) => {
   }
 });
 
-/** Текущий активный / ближайший ивент */
+/**
+ * Текущий ивент для баннера/страницы.
+ * По умолчанию — только upcoming/running (после окончания null → обычное приветствие).
+ * ?includeEnded=1 — последний завершённый (для /event и итогов).
+ */
 router.get('/current', async (req, res) => {
   try {
     const now = new Date();
+    const includeEnded = req.query.includeEnded === '1' || req.query.includeEnded === 'true';
+
     let event = await Event.findOne({
       where: {
         isPublished: true,
@@ -67,9 +73,12 @@ router.get('/current', async (req, res) => {
       });
     }
 
-    if (!event) {
+    if (!event && includeEnded) {
       event = await Event.findOne({
-        where: { isPublished: true },
+        where: {
+          isPublished: true,
+          endsAt: { [Op.lte]: now }
+        },
         order: [['endsAt', 'DESC']]
       });
     }

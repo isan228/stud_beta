@@ -1060,7 +1060,7 @@ router.get('/events', adminAuth, requireFullAdmin, async (req, res) => {
   try {
     const events = await Event.findAll({
       order: [['startsAt', 'DESC']],
-      limit: 50
+      limit: 200
     });
     const ids = events.map((e) => e.id);
     let counts = {};

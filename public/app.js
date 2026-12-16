@@ -3125,6 +3125,122 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
         }
     }
 
+    let homeEventPromoTimerId = null;
+    let homeEventPromoData = null;
+
+    function formatEventCountdown(ms) {
+        if (!Number.isFinite(ms) || ms <= 0) return '00:00:00';
+        const total = Math.floor(ms / 1000);
+        const d = Math.floor(total / 86400);
+        const h = Math.floor((total % 86400) / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        if (d > 0) return `${d}д ${pad(h)}:${pad(m)}:${pad(s)}`;
+        return `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function hideHomepageEventPromo() {
+        const section = document.getElementById('homeEventPromo');
+        if (section) section.hidden = true;
+        if (homeEventPromoTimerId) {
+            clearInterval(homeEventPromoTimerId);
+            homeEventPromoTimerId = null;
+        }
+        homeEventPromoData = null;
+    }
+
+    function tickHomepageEventPromo() {
+        const event = homeEventPromoData;
+        if (!event) return hideHomepageEventPromo();
+
+        const now = Date.now();
+        const start = new Date(event.startsAt).getTime();
+        const end = new Date(event.endsAt).getTime();
+        const badge = document.getElementById('homeEventBadge');
+        const lead = document.getElementById('homeEventLead');
+        const timerBox = document.getElementById('homeEventTimer');
+        const timerLabel = document.getElementById('homeEventTimerLabel');
+        const timerValue = document.getElementById('homeEventTimerValue');
+        const DAY_MS = 24 * 60 * 60 * 1000;
+
+        if (now >= end) {
+            hideHomepageEventPromo();
+            return;
+        }
+
+        if (now < start) {
+            if (badge) {
+                badge.textContent = 'Скоро';
+                badge.classList.remove('is-live');
+            }
+            if (lead) {
+                lead.textContent = 'На STUD.KG создан ивент — готовьтесь решать уникальные вопросы';
+            }
+            const msToStart = start - now;
+            if (msToStart <= DAY_MS) {
+                if (timerBox) timerBox.hidden = false;
+                if (timerLabel) timerLabel.textContent = 'До начала';
+                if (timerValue) timerValue.textContent = formatEventCountdown(msToStart);
+            } else {
+                if (timerBox) timerBox.hidden = true;
+                if (lead) {
+                    const startLabel = new Date(event.startsAt).toLocaleString('ru-RU', {
+                        day: 'numeric',
+                        month: 'long',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        timeZone: 'Asia/Bishkek'
+                    });
+                    lead.textContent = `Ивент создан. Старт: ${startLabel} (Бишкек)`;
+                }
+            }
+            return;
+        }
+
+        // Идёт
+        if (badge) {
+            badge.textContent = 'Идёт сейчас';
+            badge.classList.add('is-live');
+        }
+        if (lead) {
+            lead.textContent = 'Конкурс уже идёт — каждый уникальный правильный ответ в общем рейтинге';
+        }
+        if (timerBox) timerBox.hidden = false;
+        if (timerLabel) timerLabel.textContent = 'До завершения';
+        if (timerValue) timerValue.textContent = formatEventCountdown(end - now);
+    }
+
+    async function loadHomepageEventPromo() {
+        const section = document.getElementById('homeEventPromo');
+        if (!section) return;
+
+        try {
+            const response = await fetch(`${API_URL}/events/current`);
+            if (!response.ok) {
+                hideHomepageEventPromo();
+                return;
+            }
+            const data = await response.json().catch(() => ({}));
+            const event = data.event;
+            if (!event || event.status === 'ended') {
+                hideHomepageEventPromo();
+                return;
+            }
+
+            homeEventPromoData = event;
+            const titleEl = document.getElementById('homeEventTitle');
+            if (titleEl) titleEl.textContent = event.title || 'Ивент STUD.KG';
+            section.hidden = false;
+            tickHomepageEventPromo();
+            if (homeEventPromoTimerId) clearInterval(homeEventPromoTimerId);
+            homeEventPromoTimerId = setInterval(tickHomepageEventPromo, 1000);
+        } catch (e) {
+            console.warn('homepage event promo:', e);
+            hideHomepageEventPromo();
+        }
+    }
+
     // Динамическая статистика для главной страницы
     async function loadHomepageStats() {
         const statQuestions = document.getElementById('homeStatQuestions');
@@ -7565,6 +7681,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
     window.hasActiveUsmleSubscription = hasActiveUsmleSubscription;
     window.loadHomepageTests = loadHomepageTests;
     window.loadHomepageStats = loadHomepageStats;
+    window.loadHomepageEventPromo = loadHomepageEventPromo;
     window.startFavoriteTest = startFavoriteTest;
     window.filterSubjects = filterSubjects;
     window.navigateTo = navigateTo;

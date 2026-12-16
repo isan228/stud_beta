@@ -9067,10 +9067,79 @@ function fillEventForm(event) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function renderAdminEventsTable(events, { history = false } = {}) {
+    if (!events.length) {
+        return history
+            ? '<p style="color:var(--text-secondary);">Завершённых ивентов пока нет</p>'
+            : '<p style="color:var(--text-secondary);">Активных и ближайших ивентов нет</p>';
+    }
+    return `
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Название</th>
+                    <th>Статус</th>
+                    <th>Период</th>
+                    <th>Участники</th>
+                    <th>Ответы</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                ${events.map((e) => `
+                    <tr>
+                        <td>${e.id}</td>
+                        <td>
+                            <strong>${escapeHtml(e.title || '')}</strong>
+                            ${e.isPublished === false ? '<br><span style="color:var(--text-secondary);font-size:0.85rem;">скрыт</span>' : ''}
+                        </td>
+                        <td>${eventStatusLabel(e.status)}</td>
+                        <td style="white-space:nowrap;font-size:0.88rem;">
+                            ${escapeHtml(new Date(e.startsAt).toLocaleString('ru-RU'))}<br>
+                            → ${escapeHtml(new Date(e.endsAt).toLocaleString('ru-RU'))}
+                        </td>
+                        <td>${e.participants || 0}</td>
+                        <td>${e.answers || 0}</td>
+                        <td style="white-space:nowrap;">
+                            ${history
+                                ? `<button type="button" class="btn btn-secondary btn-sm" data-event-lb="${e.id}">Итоги</button>
+                                   <button type="button" class="btn btn-secondary btn-sm" data-event-edit="${e.id}">Открыть</button>
+                                   <button type="button" class="btn btn-danger btn-sm" data-event-del="${e.id}">Удалить</button>`
+                                : `<button type="button" class="btn btn-secondary btn-sm" data-event-edit="${e.id}">Изменить</button>
+                                   <button type="button" class="btn btn-secondary btn-sm" data-event-lb="${e.id}">Рейтинг</button>
+                                   <button type="button" class="btn btn-danger btn-sm" data-event-del="${e.id}">Удалить</button>`
+                            }
+                        </td>
+                    </tr>
+                `).join('')}
+            </tbody>
+        </table>
+    `;
+}
+
+function bindAdminEventTableActions(container, events) {
+    if (!container) return;
+    container.querySelectorAll('[data-event-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const ev = events.find((x) => String(x.id) === btn.getAttribute('data-event-edit'));
+            fillEventForm(ev);
+        });
+    });
+    container.querySelectorAll('[data-event-lb]').forEach((btn) => {
+        btn.addEventListener('click', () => loadAdminEventLeaderboard(btn.getAttribute('data-event-lb')));
+    });
+    container.querySelectorAll('[data-event-del]').forEach((btn) => {
+        btn.addEventListener('click', () => deleteAdminEvent(btn.getAttribute('data-event-del')));
+    });
+}
+
 async function loadAdminEvents() {
     const list = document.getElementById('eventsList');
+    const historyList = document.getElementById('eventsHistoryList');
     if (!list) return;
     list.innerHTML = '<p style="color:var(--text-secondary);">Загрузка…</p>';
+    if (historyList) historyList.innerHTML = '<p style="color:var(--text-secondary);">Загрузка…</p>';
     try {
         const response = await fetch(`${ADMIN_API_URL}/events`, {
             headers: { 'Authorization': `Bearer ${currentAdminToken}` }
@@ -9078,6 +9147,7 @@ async function loadAdminEvents() {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
             list.innerHTML = `<p style="color:var(--danger-color);">${data.error || 'Ошибка загрузки'}</p>`;
+            if (historyList) historyList.innerHTML = '';
             return;
         }
         if (data.defaults) {
@@ -9092,63 +9162,26 @@ async function loadAdminEvents() {
             }
         }
         const events = data.events || [];
+        const active = events.filter((e) => e.status === 'running' || e.status === 'upcoming');
+        const history = events.filter((e) => e.status === 'ended');
+
         if (!events.length) {
             list.innerHTML = '<p style="color:var(--text-secondary);">Ивентов пока нет. Создайте первый выше.</p>';
+            if (historyList) historyList.innerHTML = '<p style="color:var(--text-secondary);">История пуста</p>';
             return;
         }
-        list.innerHTML = `
-            <table class="admin-table">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Название</th>
-                        <th>Статус</th>
-                        <th>Период</th>
-                        <th>Участники</th>
-                        <th>Ответы</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${events.map((e) => `
-                        <tr>
-                            <td>${e.id}</td>
-                            <td>
-                                <strong>${escapeHtml(e.title || '')}</strong>
-                                ${e.isPublished === false ? '<br><span style="color:var(--text-secondary);font-size:0.85rem;">скрыт</span>' : ''}
-                            </td>
-                            <td>${eventStatusLabel(e.status)}</td>
-                            <td style="white-space:nowrap;font-size:0.88rem;">
-                                ${escapeHtml(new Date(e.startsAt).toLocaleString('ru-RU'))}<br>
-                                → ${escapeHtml(new Date(e.endsAt).toLocaleString('ru-RU'))}
-                            </td>
-                            <td>${e.participants || 0}</td>
-                            <td>${e.answers || 0}</td>
-                            <td style="white-space:nowrap;">
-                                <button type="button" class="btn btn-secondary btn-sm" data-event-edit="${e.id}">Изменить</button>
-                                <button type="button" class="btn btn-secondary btn-sm" data-event-lb="${e.id}">Рейтинг</button>
-                                <button type="button" class="btn btn-danger btn-sm" data-event-del="${e.id}">Удалить</button>
-                            </td>
-                        </tr>
-                    `).join('')}
-                </tbody>
-            </table>
-        `;
-        list.querySelectorAll('[data-event-edit]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const ev = events.find((x) => String(x.id) === btn.getAttribute('data-event-edit'));
-                fillEventForm(ev);
-            });
-        });
-        list.querySelectorAll('[data-event-lb]').forEach((btn) => {
-            btn.addEventListener('click', () => loadAdminEventLeaderboard(btn.getAttribute('data-event-lb')));
-        });
-        list.querySelectorAll('[data-event-del]').forEach((btn) => {
-            btn.addEventListener('click', () => deleteAdminEvent(btn.getAttribute('data-event-del')));
-        });
+
+        list.innerHTML = renderAdminEventsTable(active, { history: false });
+        bindAdminEventTableActions(list, active);
+
+        if (historyList) {
+            historyList.innerHTML = renderAdminEventsTable(history, { history: true });
+            bindAdminEventTableActions(historyList, history);
+        }
     } catch (e) {
         console.error('loadAdminEvents:', e);
         list.innerHTML = '<p style="color:var(--danger-color);">Ошибка соединения</p>';
+        if (historyList) historyList.innerHTML = '';
     }
 }
 
