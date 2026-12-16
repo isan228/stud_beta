@@ -3143,6 +3143,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
     function hideHomepageEventPromo() {
         const section = document.getElementById('homeEventPromo');
         if (section) section.hidden = true;
+        document.getElementById('homeHero')?.classList.remove('has-event-promo');
         if (homeEventPromoTimerId) {
             clearInterval(homeEventPromoTimerId);
             homeEventPromoTimerId = null;
@@ -3250,6 +3251,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
             const titleEl = document.getElementById('homeEventTitle');
             if (titleEl) titleEl.textContent = event.title || 'Ивент STUD.KG';
             section.hidden = false;
+            document.getElementById('homeHero')?.classList.add('has-event-promo');
             tickHomepageEventPromo();
             if (homeEventPromoTimerId) clearInterval(homeEventPromoTimerId);
             homeEventPromoTimerId = setInterval(tickHomepageEventPromo, 1000);

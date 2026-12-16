@@ -23,8 +23,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" href="/img/logo-128.webp" as="image" type="image/webp">
-    <link rel="preload" href="styles.css?v=20261216d" as="style">
-    <link rel="stylesheet" href="styles.css?v=20261216d">
+    <link rel="preload" href="styles.css?v=20261216e" as="style">
+    <link rel="stylesheet" href="styles.css?v=20261216e">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap"></noscript>
 
@@ -88,7 +88,7 @@
     </nav>
 
     <main class="main-content">
-        <div class="hero">
+        <div class="hero" id="homeHero">
             <div class="hero-content">
                 <div class="hero-brand fade-in">
                     <picture>
@@ -108,20 +108,24 @@
                     <a href="/usmle" class="btn btn-large btn-secondary" id="heroUsmleBtn">USMLE</a>
                 </div>
             </div>
-        </div>
 
-        <section id="homeEventPromo" class="home-event-promo" hidden aria-live="polite">
-            <div class="home-event-promo-inner">
-                <div class="home-event-promo-badge" id="homeEventBadge">Ивент</div>
-                <h2 class="home-event-promo-title" id="homeEventTitle">—</h2>
-                <p class="home-event-promo-lead" id="homeEventLead">На STUD.KG стартует конкурс</p>
-                <div class="home-event-promo-timer" id="homeEventTimer" hidden>
-                    <span class="home-event-promo-timer-label" id="homeEventTimerLabel">До начала</span>
-                    <span class="home-event-promo-timer-value" id="homeEventTimerValue">—</span>
+            <section id="homeEventPromo" class="home-event-promo" hidden aria-live="polite">
+                <div class="home-event-promo-inner">
+                    <div class="home-event-promo-copy">
+                        <p class="home-event-promo-badge" id="homeEventBadge">Ивент</p>
+                        <h2 class="home-event-promo-title" id="homeEventTitle">—</h2>
+                        <p class="home-event-promo-lead" id="homeEventLead">На STUD.KG стартует конкурс</p>
+                    </div>
+                    <div class="home-event-promo-aside">
+                        <div class="home-event-promo-timer" id="homeEventTimer" hidden>
+                            <span class="home-event-promo-timer-label" id="homeEventTimerLabel">До начала</span>
+                            <span class="home-event-promo-timer-value" id="homeEventTimerValue">—</span>
+                        </div>
+                        <a href="/event" class="btn btn-large home-event-promo-btn is-disabled" id="homeEventBtn" aria-disabled="true" tabindex="-1">Перейти к ивенту</a>
+                    </div>
                 </div>
-                <a href="/event" class="btn btn-large btn-primary is-disabled" id="homeEventBtn" aria-disabled="true" tabindex="-1">Перейти к ивенту</a>
-            </div>
-        </section>
+            </section>
+        </div>
 
         <section id="homeStudentHub" class="home-hub" hidden>
             <h2 class="home-hub-title">Куда дальше</h2>
@@ -263,7 +267,7 @@
         </div>
     </div>
 
-    <script defer src="app.js?v=20261216d"></script>
+    <script defer src="app.js?v=20261216e"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             initTheme();
