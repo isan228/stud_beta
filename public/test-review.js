@@ -664,5 +664,136 @@
         }
     }
 
-    document.addEventListener('DOMContentLoaded', init);
+    function pluralPlaces(n) {
+        const abs = Math.abs(n) % 100;
+        const d = abs % 10;
+        if (abs > 10 && abs < 20) return 'мест';
+        if (d === 1) return 'место';
+        if (d >= 2 && d <= 4) return 'места';
+        return 'мест';
+    }
+
+    function pluralPoints(n) {
+        const abs = Math.abs(n) % 100;
+        const d = abs % 10;
+        if (abs > 10 && abs < 20) return 'очков';
+        if (d === 1) return 'очко';
+        if (d >= 2 && d <= 4) return 'очка';
+        return 'очков';
+    }
+
+    function dismissEventRankPrompt(root) {
+        try {
+            sessionStorage.removeItem('pendingEventRankPrompt');
+        } catch (_) {}
+        if (root && root.parentNode) root.parentNode.removeChild(root);
+        document.body.style.overflow = '';
+    }
+
+    function showEventRankPromptIfNeeded() {
+        let raw = null;
+        try {
+            raw = sessionStorage.getItem('pendingEventRankPrompt');
+        } catch (_) {
+            return;
+        }
+        if (!raw) return;
+
+        let data = null;
+        try {
+            data = JSON.parse(raw);
+        } catch (_) {
+            try { sessionStorage.removeItem('pendingEventRankPrompt'); } catch (_) {}
+            return;
+        }
+
+        if (!data || !data.active) {
+            try { sessionStorage.removeItem('pendingEventRankPrompt'); } catch (_) {}
+            return;
+        }
+
+        // Не показывать просроченный промпт (например, после возврата из истории)
+        if (data.at && Date.now() - Number(data.at) > 15 * 60 * 1000) {
+            try { sessionStorage.removeItem('pendingEventRankPrompt'); } catch (_) {}
+            return;
+        }
+
+        const points = Number(data.pointsEarned) || 0;
+        const rank = data.rank != null ? Number(data.rank) : null;
+        const placesGained = Number(data.placesGained) || 0;
+        const title = String(data.eventTitle || 'Ивент').trim() || 'Ивент';
+        const eventUrl = '/event';
+
+        const root = document.createElement('div');
+        root.className = 'event-rank-prompt';
+        root.setAttribute('role', 'dialog');
+        root.setAttribute('aria-modal', 'true');
+        root.setAttribute('aria-labelledby', 'eventRankPromptTitle');
+
+        const placeBlock = rank
+            ? `<div class="event-rank-prompt-place">
+                    <div class="event-rank-prompt-place-num">#${esc(String(rank))}</div>
+                    <div class="event-rank-prompt-place-label">ваше место в рейтинге</div>
+               </div>`
+            : `<p class="event-rank-prompt-empty">Вы пока не в рейтинге — решайте новые вопросы, чтобы набрать очки</p>`;
+
+        const upBlock = placesGained > 0
+            ? `<div class="event-rank-prompt-up">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>Выше на ${placesGained} ${pluralPlaces(placesGained)}</span>
+               </div>`
+            : '';
+
+        const pointsSign = points > 0 ? '+' : '';
+
+        root.innerHTML = `
+            <div class="event-rank-prompt-card">
+                <div>
+                    <p class="event-rank-prompt-kicker">Ивент</p>
+                    <h2 class="event-rank-prompt-title" id="eventRankPromptTitle">${esc(title)}</h2>
+                </div>
+                <div class="event-rank-prompt-stats">
+                    ${placeBlock}
+                    ${upBlock}
+                    <div class="event-rank-prompt-points">
+                        <div class="event-rank-prompt-points-value">${pointsSign}${points}</div>
+                        <div class="event-rank-prompt-points-label">${pluralPoints(points)} за этот тест</div>
+                    </div>
+                </div>
+                <div class="event-rank-prompt-actions">
+                    <a class="btn btn-primary" href="${eventUrl}" id="eventRankPromptGo">Перейти к рейтингу ивента</a>
+                    <button type="button" class="btn btn-secondary" id="eventRankPromptClose">Продолжить разбор</button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(root);
+        document.body.style.overflow = 'hidden';
+
+        // Убираем из storage сразу, чтобы F5 не показал снова
+        try {
+            sessionStorage.removeItem('pendingEventRankPrompt');
+        } catch (_) {}
+
+        root.querySelector('#eventRankPromptClose')?.addEventListener('click', () => {
+            dismissEventRankPrompt(root);
+        });
+        root.querySelector('#eventRankPromptGo')?.addEventListener('click', () => {
+            // переход по ссылке; storage уже очищен
+        });
+        root.addEventListener('click', (e) => {
+            if (e.target === root) dismissEventRankPrompt(root);
+        });
+        document.addEventListener('keydown', function onEsc(e) {
+            if (e.key === 'Escape') {
+                document.removeEventListener('keydown', onEsc);
+                dismissEventRankPrompt(root);
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        init();
+        showEventRankPromptIfNeeded();
+    });
 })();

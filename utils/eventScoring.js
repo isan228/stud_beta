@@ -117,10 +117,85 @@ async function getRunningEvents(now = new Date()) {
 }
 
 /**
+ * Текущее место и очки пользователя в ивенте.
+ * @returns {{ rank: number|null, score: number, lastCorrectAt: Date|null, firstCorrectAt: Date|null }}
+ */
+async function getUserEventStanding(eventId, userId) {
+  if (!eventId || !userId) {
+    return { rank: null, score: 0, lastCorrectAt: null, firstCorrectAt: null };
+  }
+
+  const sequelize = require('../config/database');
+  const { QueryTypes } = require('sequelize');
+  const mine = await sequelize.query(
+    `
+    SELECT
+      COUNT(*)::int AS score,
+      MAX(eca."firstCorrectAt") AS "lastCorrectAt",
+      MIN(eca."firstCorrectAt") AS "firstCorrectAt"
+    FROM "EventCorrectAnswers" eca
+    WHERE eca."eventId" = :eventId AND eca."userId" = :userId
+    `,
+    {
+      replacements: { eventId, userId },
+      type: QueryTypes.SELECT
+    }
+  );
+
+  const score = Number(mine?.[0]?.score) || 0;
+  if (score <= 0) {
+    return { rank: null, score: 0, lastCorrectAt: null, firstCorrectAt: null };
+  }
+
+  const lastAt = mine[0].lastCorrectAt;
+  const better = await sequelize.query(
+    `
+    SELECT COUNT(*)::int AS cnt FROM (
+      SELECT eca."userId", COUNT(*)::int AS score, MAX(eca."firstCorrectAt") AS last_at
+      FROM "EventCorrectAnswers" eca
+      WHERE eca."eventId" = :eventId
+      GROUP BY eca."userId"
+      HAVING COUNT(*) > :score
+         OR (COUNT(*) = :score AND MAX(eca."firstCorrectAt") < :lastAt)
+    ) t
+    `,
+    {
+      replacements: { eventId, score, lastAt },
+      type: QueryTypes.SELECT
+    }
+  );
+
+  return {
+    rank: (Number(better?.[0]?.cnt) || 0) + 1,
+    score,
+    lastCorrectAt: lastAt,
+    firstCorrectAt: mine[0].firstCorrectAt
+  };
+}
+
+function emptyEventScorePayload(extra = {}) {
+  return {
+    added: 0,
+    events: 0,
+    skippedSeen: 0,
+    active: false,
+    eventId: null,
+    eventTitle: null,
+    pointsEarned: 0,
+    rank: null,
+    previousRank: null,
+    placesGained: 0,
+    score: 0,
+    previousScore: 0,
+    ...extra
+  };
+}
+
+/**
  * Засчитать уникальные правильные ответы во все активные ивенты.
  * Не засчитывает вопросы, которые пользователь уже встречал раньше
  * (верно или с ошибкой — без разницы).
- * @returns {{ added: number, events: number, skippedSeen: number }}
+ * Возвращает сводку по основному (первому) активному ивенту для UI.
  */
 async function recordEventCorrectAnswers({
   userId,
@@ -129,57 +204,93 @@ async function recordEventCorrectAnswers({
   answeredAt = new Date(),
   excludeResultId = null
 }) {
-  const correctIds = extractCorrectQuestionIds(results);
-  if (!userId || !correctIds.length) {
-    return { added: 0, events: 0, skippedSeen: 0 };
+  const events = await getRunningEvents(answeredAt);
+  if (!userId || !events.length) {
+    return emptyEventScorePayload();
   }
 
-  const events = await getRunningEvents(answeredAt);
-  if (!events.length) {
-    return { added: 0, events: 0, skippedSeen: 0 };
+  const primary = events[0];
+  const previousStanding = await getUserEventStanding(primary.id, userId);
+
+  const correctIds = extractCorrectQuestionIds(results);
+  if (!correctIds.length) {
+    return emptyEventScorePayload({
+      active: true,
+      events: events.length,
+      eventId: primary.id,
+      eventTitle: primary.title,
+      rank: previousStanding.rank,
+      previousRank: previousStanding.rank,
+      score: previousStanding.score,
+      previousScore: previousStanding.score
+    });
   }
 
   const previouslySeen = await getPreviouslySeenQuestionIds(userId, { excludeResultId });
   const questionIds = correctIds.filter((qid) => !previouslySeen.has(qid));
   const skippedSeen = correctIds.length - questionIds.length;
 
-  if (!questionIds.length) {
-    return { added: 0, events: events.length, skippedSeen };
-  }
-
   const sequelize = require('../config/database');
   const { QueryTypes } = require('sequelize');
   let added = 0;
+  let primaryAdded = 0;
 
-  for (const event of events) {
-    const values = [];
-    const replacements = {
-      eventId: event.id,
-      userId,
-      testId: testId || null,
-      answeredAt
-    };
+  if (questionIds.length) {
+    for (const event of events) {
+      const values = [];
+      const replacements = {
+        eventId: event.id,
+        userId,
+        testId: testId || null,
+        answeredAt
+      };
 
-    questionIds.forEach((qid, i) => {
-      const key = `q${i}`;
-      replacements[key] = qid;
-      values.push(`(:eventId, :userId, :${key}, :testId, :answeredAt, NOW())`);
-    });
+      questionIds.forEach((qid, i) => {
+        const key = `q${i}`;
+        replacements[key] = qid;
+        values.push(`(:eventId, :userId, :${key}, :testId, :answeredAt, NOW())`);
+      });
 
-    const inserted = await sequelize.query(
-      `
-      INSERT INTO "EventCorrectAnswers"
-        ("eventId", "userId", "questionId", "testId", "firstCorrectAt", "createdAt")
-      VALUES ${values.join(', ')}
-      ON CONFLICT ("eventId", "userId", "questionId") DO NOTHING
-      RETURNING id
-      `,
-      { replacements, type: QueryTypes.SELECT }
-    );
-    added += Array.isArray(inserted) ? inserted.length : 0;
+      const inserted = await sequelize.query(
+        `
+        INSERT INTO "EventCorrectAnswers"
+          ("eventId", "userId", "questionId", "testId", "firstCorrectAt", "createdAt")
+        VALUES ${values.join(', ')}
+        ON CONFLICT ("eventId", "userId", "questionId") DO NOTHING
+        RETURNING id
+        `,
+        { replacements, type: QueryTypes.SELECT }
+      );
+      const n = Array.isArray(inserted) ? inserted.length : 0;
+      added += n;
+      if (Number(event.id) === Number(primary.id)) primaryAdded = n;
+    }
   }
 
-  return { added, events: events.length, skippedSeen };
+  const newStanding = await getUserEventStanding(primary.id, userId);
+  let placesGained = 0;
+  if (
+    previousStanding.rank != null
+    && newStanding.rank != null
+    && newStanding.rank < previousStanding.rank
+  ) {
+    placesGained = previousStanding.rank - newStanding.rank;
+  }
+
+  return {
+    added,
+    events: events.length,
+    skippedSeen,
+    active: true,
+    eventId: primary.id,
+    eventTitle: primary.title,
+    pointsEarned: primaryAdded,
+    rank: newStanding.rank,
+    previousRank: previousStanding.rank,
+    placesGained,
+    score: newStanding.score,
+    previousScore: previousStanding.score
+  };
 }
 
 async function getEventLeaderboard(eventId, { limit = 100, userId = null } = {}) {
@@ -233,52 +344,14 @@ async function getEventLeaderboard(eventId, { limit = 100, userId = null } = {})
   if (userId) {
     me = leaderboard.find((r) => Number(r.userId) === Number(userId)) || null;
     if (!me) {
-      const mine = await sequelize.query(
-        `
-        SELECT
-          COUNT(*)::int AS score,
-          MAX(eca."firstCorrectAt") AS "lastCorrectAt",
-          MIN(eca."firstCorrectAt") AS "firstCorrectAt"
-        FROM "EventCorrectAnswers" eca
-        WHERE eca."eventId" = :eventId AND eca."userId" = :userId
-        `,
-        {
-          replacements: { eventId, userId },
-          type: QueryTypes.SELECT
-        }
-      );
-      const score = Number(mine?.[0]?.score) || 0;
-      if (score > 0) {
-        const better = await sequelize.query(
-          `
-          SELECT COUNT(*)::int AS cnt FROM (
-            SELECT eca."userId", COUNT(*)::int AS score, MAX(eca."firstCorrectAt") AS last_at
-            FROM "EventCorrectAnswers" eca
-            WHERE eca."eventId" = :eventId
-            GROUP BY eca."userId"
-            HAVING COUNT(*) > :score
-               OR (COUNT(*) = :score AND MAX(eca."firstCorrectAt") < :lastAt)
-          ) t
-          `,
-          {
-            replacements: {
-              eventId,
-              score,
-              lastAt: mine[0].lastCorrectAt
-            },
-            type: QueryTypes.SELECT
-          }
-        );
-        me = {
-          rank: (Number(better?.[0]?.cnt) || 0) + 1,
-          userId: Number(userId),
-          score,
-          lastCorrectAt: mine[0].lastCorrectAt,
-          firstCorrectAt: mine[0].firstCorrectAt
-        };
-      } else {
-        me = { rank: null, userId: Number(userId), score: 0 };
-      }
+      const standing = await getUserEventStanding(eventId, userId);
+      me = {
+        rank: standing.rank,
+        userId: Number(userId),
+        score: standing.score,
+        lastCorrectAt: standing.lastCorrectAt,
+        firstCorrectAt: standing.firstCorrectAt
+      };
     }
   }
 
@@ -315,6 +388,7 @@ module.exports = {
   extractCorrectQuestionIds,
   getPreviouslySeenQuestionIds,
   getRunningEvents,
+  getUserEventStanding,
   recordEventCorrectAnswers,
   getEventLeaderboard,
   eventPublicStatus,

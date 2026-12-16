@@ -5610,7 +5610,7 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                         }
                     } catch (_) {}
 
-                    await fetch(`${API_URL}/stats/test-result`, {
+                    const saveRes = await fetch(`${API_URL}/stats/test-result`, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -5626,6 +5626,20 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
                             results: result.results // Сохраняем результаты проверки
                         })
                     });
+                    if (saveRes.ok) {
+                        const saveData = await saveRes.json().catch(() => null);
+                        if (saveData?.eventScore?.active) {
+                            try {
+                                sessionStorage.setItem('pendingEventRankPrompt', JSON.stringify({
+                                    ...saveData.eventScore,
+                                    at: Date.now()
+                                }));
+                            } catch (_) {}
+                        }
+                        if (saveData?.result?.id) {
+                            window.__lastSavedTestResultId = saveData.result.id;
+                        }
+                    }
                 } catch (error) {
                     console.error('Ошибка сохранения результата:', error);
                     // Продолжаем показ результатов даже если сохранение не удалось

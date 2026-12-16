@@ -182,7 +182,20 @@ router.post('/stats/test-result', auth, async (req, res) => {
     stats.lastActivityDate = new Date();
     await stats.save();
 
-    let eventScore = { added: 0, events: 0 };
+    let eventScore = {
+      added: 0,
+      events: 0,
+      skippedSeen: 0,
+      active: false,
+      eventId: null,
+      eventTitle: null,
+      pointsEarned: 0,
+      rank: null,
+      previousRank: null,
+      placesGained: 0,
+      score: 0,
+      previousScore: 0
+    };
     try {
       const { recordEventCorrectAnswers } = require('../utils/eventScoring');
       eventScore = await recordEventCorrectAnswers({
