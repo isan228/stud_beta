@@ -10,9 +10,9 @@
     <link rel="manifest" href="/site.webmanifest">
     <meta property="og:image" content="https://stud.kg/img/icon-192.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="#1E40AF">
     <title>Ивент - stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261216g">
+    <link rel="stylesheet" href="styles.css?v=20261216h">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&display=swap">
     <style>
         body.event-body {
@@ -20,8 +20,7 @@
             display: flex;
             flex-direction: column;
             background:
-                radial-gradient(ellipse 90% 55% at 10% -10%, rgba(37, 99, 235, 0.14), transparent 55%),
-                radial-gradient(ellipse 70% 45% at 100% 0%, rgba(245, 158, 11, 0.12), transparent 50%),
+                radial-gradient(ellipse 80% 50% at 0% 0%, rgba(37, 99, 235, 0.1), transparent 50%),
                 var(--bg-color);
         }
         body.event-body .main-content {
@@ -31,79 +30,154 @@
             padding: 0;
             margin: 0;
         }
-        .event-page { width: 100%; padding: 0 0 3rem; }
-        .event-hero {
-            width: 100%;
-            padding: clamp(1.75rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem) 1.5rem;
-            border-bottom: 1px solid var(--border-light);
-            background: linear-gradient(180deg, color-mix(in srgb, #f59e0b 10%, var(--card-bg)) 0%, transparent 100%);
-        }
-        .event-hero-inner { width: min(1100px, 100%); margin: 0 auto; display: grid; gap: 0.85rem; }
-        .event-hero h1 {
-            margin: 0;
-            font-size: clamp(1.65rem, 4vw, 2.45rem);
-            letter-spacing: -0.03em;
-            line-height: 1.2;
-        }
-        .event-lead { margin: 0; max-width: 46rem; color: var(--text-secondary); line-height: 1.5; }
-        .event-meta { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
-        .event-pill {
-            display: inline-flex; align-items: center; gap: 0.35rem;
-            padding: 0.35rem 0.8rem; border-radius: 999px;
-            background: var(--card-bg); border: 1px solid var(--border-light);
-            color: var(--text-secondary); font-size: 0.88rem; font-weight: 600;
-        }
-        .event-pill.is-live { background: rgba(5, 150, 105, 0.12); border-color: rgba(5, 150, 105, 0.35); color: #047857; }
-        .event-pill.is-soon { background: rgba(37, 99, 235, 0.1); border-color: rgba(37, 99, 235, 0.3); color: #1d4ed8; }
-        .event-pill.is-ended { background: rgba(100, 116, 139, 0.12); color: #475569; }
-        .event-shell { width: min(1100px, 100%); margin: 0 auto; padding: 1.25rem clamp(1rem, 4vw, 3rem) 0; display: grid; gap: 1.25rem; }
-        .event-timer {
-            background: var(--card-bg);
-            border: 1px solid var(--border-light);
-            border-radius: 16px;
-            padding: 1.1rem 1.25rem;
+        .event-page { width: 100%; padding: 0 0 2rem; }
+        .event-wrap {
+            width: min(920px, 100%);
+            margin: 0 auto;
+            padding: 0.85rem clamp(0.85rem, 3vw, 1.25rem) 0;
             display: grid;
-            gap: 0.35rem;
-            box-shadow: var(--shadow-sm, 0 2px 8px rgba(0,0,0,0.06));
+            gap: 0.75rem;
         }
-        .event-timer-label { font-size: 0.9rem; color: var(--text-secondary); font-weight: 600; }
+
+        .event-top {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 0.75rem 1rem;
+            align-items: start;
+            padding: 0.85rem 1rem;
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            background: var(--card-bg);
+        }
+        .event-top-main { display: grid; gap: 0.35rem; min-width: 0; }
+        .event-meta { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+        .event-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.2rem 0.55rem;
+            border-radius: 6px;
+            border: 1px solid var(--border-light);
+            background: var(--bg-secondary, var(--bg-color));
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+        .event-pill.is-live { color: #047857; border-color: rgba(5, 150, 105, 0.35); background: rgba(5, 150, 105, 0.1); }
+        .event-pill.is-soon { color: #1d4ed8; border-color: rgba(37, 99, 235, 0.3); background: rgba(37, 99, 235, 0.08); }
+        .event-pill.is-ended { color: #475569; }
+        .event-top h1 {
+            margin: 0;
+            font-size: clamp(1.15rem, 3.2vw, 1.45rem);
+            letter-spacing: -0.025em;
+            line-height: 1.25;
+            font-weight: 750;
+        }
+        .event-lead {
+            margin: 0;
+            color: var(--text-secondary);
+            font-size: 0.86rem;
+            line-height: 1.4;
+        }
+        .event-top-aside {
+            display: grid;
+            gap: 0.45rem;
+            justify-items: end;
+            text-align: right;
+            min-width: 9.5rem;
+        }
+        .event-timer-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+        }
         .event-timer-value {
             font-family: "IBM Plex Mono", "Consolas", "Courier New", monospace;
-            font-size: clamp(1.55rem, 3.6vw, 2rem);
+            font-size: clamp(1.2rem, 3vw, 1.45rem);
             font-weight: 600;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.05em;
             font-variant-numeric: tabular-nums;
             font-feature-settings: "tnum" 1, "lnum" 1;
             line-height: 1.1;
+            color: var(--text-color);
         }
+        .event-cta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            grid-column: 1 / -1;
+        }
+        .event-cta .btn {
+            min-height: 40px;
+            padding: 0.45rem 0.9rem;
+            font-size: 0.9rem;
+        }
+
+        .event-prizes {
+            border: 1px solid color-mix(in srgb, #0ea5e9 28%, var(--border-light));
+            border-left: 3px solid #0284c7;
+            border-radius: 12px;
+            background: color-mix(in srgb, #0ea5e9 7%, var(--card-bg));
+            padding: 0.8rem 0.95rem;
+            display: grid;
+            gap: 0.4rem;
+        }
+        .event-prizes-label {
+            margin: 0;
+            font-size: 0.72rem;
+            font-weight: 750;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            color: #0369a1;
+        }
+        .event-prizes-title {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 750;
+            letter-spacing: -0.02em;
+        }
+        .event-prizes-text {
+            margin: 0;
+            white-space: pre-wrap;
+            font-family: inherit;
+            font-size: 0.9rem;
+            line-height: 1.45;
+            color: var(--text-color);
+        }
+
         .event-me {
-            background: color-mix(in srgb, var(--primary-color) 8%, var(--card-bg));
-            border: 1px solid color-mix(in srgb, var(--primary-color) 25%, var(--border-light));
-            border-radius: 16px;
-            padding: 1rem 1.2rem;
             display: flex;
             flex-wrap: wrap;
-            gap: 0.75rem 1.5rem;
-            align-items: center;
+            gap: 0.35rem 1rem;
+            align-items: baseline;
             justify-content: space-between;
+            padding: 0.65rem 0.85rem;
+            border: 1px solid color-mix(in srgb, var(--primary-color) 22%, var(--border-light));
+            border-radius: 10px;
+            background: color-mix(in srgb, var(--primary-color) 6%, var(--card-bg));
+            font-size: 0.9rem;
         }
-        .event-me strong { font-size: 1.25rem; }
+        .event-me strong { font-size: 1.05rem; }
+        .event-me-hint { color: var(--text-secondary); font-size: 0.8rem; }
+
         .event-tabs {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-            border-bottom: 1px solid var(--border-light);
-            padding-bottom: 0.75rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.4rem;
         }
         .event-tab {
             border: 1px solid var(--border-color);
             background: var(--card-bg);
             color: var(--text-primary);
             border-radius: 10px;
-            padding: 0.55rem 1rem;
-            font-size: 0.92rem;
-            font-weight: 650;
+            padding: 0.55rem 0.7rem;
+            font-size: 0.88rem;
+            font-weight: 700;
             cursor: pointer;
+            min-height: 42px;
         }
         .event-tab.is-active {
             background: var(--primary-color);
@@ -112,49 +186,69 @@
         }
         .event-tab-panel { display: none; }
         .event-tab-panel.is-active { display: block; }
+
         .event-panel {
-            background: var(--card-bg);
             border: 1px solid var(--border-light);
-            border-radius: 16px;
-            padding: 1.15rem 1.2rem;
-            box-shadow: var(--shadow-sm, 0 2px 8px rgba(0,0,0,0.06));
+            border-radius: 12px;
+            background: var(--card-bg);
+            padding: 0.75rem 0.85rem;
         }
         .event-panel h2 {
-            margin: 0 0 0.75rem;
-            font-size: 1.15rem;
+            margin: 0 0 0.55rem;
+            font-size: 0.98rem;
             letter-spacing: -0.02em;
         }
-        .event-rules-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1.1rem;
-        }
-        @media (max-width: 760px) {
-            .event-rules-grid { grid-template-columns: 1fr; }
-        }
         .event-text {
-            white-space: pre-wrap;
-            line-height: 1.55;
-            color: var(--text-primary);
-            font-size: 0.95rem;
             margin: 0;
+            white-space: pre-wrap;
             font-family: inherit;
+            font-size: 0.88rem;
+            line-height: 1.45;
+            color: var(--text-color);
         }
-        .event-table-wrap { overflow-x: auto; }
+        .event-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
         .event-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.92rem;
+            font-size: 0.86rem;
+            min-width: 420px;
         }
         .event-table th, .event-table td {
             text-align: left;
-            padding: 0.65rem 0.5rem;
+            padding: 0.45rem 0.35rem;
             border-bottom: 1px solid var(--border-light);
+            vertical-align: top;
         }
-        .event-table th { color: var(--text-secondary); font-weight: 650; font-size: 0.82rem; }
+        .event-table th {
+            color: var(--text-secondary);
+            font-weight: 700;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
         .event-table tr.is-me { background: rgba(37, 99, 235, 0.08); }
-        .event-empty { color: var(--text-secondary); margin: 0; }
-        .event-cta { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.25rem; }
+        .event-empty { color: var(--text-secondary); margin: 0; font-size: 0.88rem; }
+
+        @media (max-width: 640px) {
+            .event-wrap { padding: 0.65rem 0.75rem 0; gap: 0.65rem; }
+            .event-top {
+                grid-template-columns: 1fr;
+                padding: 0.75rem 0.8rem;
+            }
+            .event-top-aside {
+                justify-items: start;
+                text-align: left;
+                min-width: 0;
+                width: 100%;
+                padding-top: 0.35rem;
+                border-top: 1px solid var(--border-light);
+            }
+            .event-cta .btn { flex: 1 1 calc(50% - 0.45rem); justify-content: center; }
+            .event-cta .btn-primary { flex: 1 1 100%; }
+            .event-table { min-width: 360px; font-size: 0.82rem; }
+            .event-table th:nth-child(3),
+            .event-table td:nth-child(3) { display: none; }
+        }
     </style>
 </head>
 <body class="event-body">
@@ -173,7 +267,7 @@
             <a href="/profile" class="nav-link" id="profileLink" style="display: none;">Профиль</a>
             <a href="/mobile" class="nav-link">Приложение</a>
             <div class="nav-actions">
-                <button class="theme-toggle" id="themeToggle" aria-label="Переключить тему"><span class="theme-icon">🌙</span></button>
+                <button class="theme-toggle" id="themeToggle" aria-label="Переключить тему"><span class="theme-icon"></span></button>
                 <a href="/login" class="btn btn-primary" id="loginBtn">Войти</a>
                 <a href="/register" class="btn btn-secondary" id="registerBtn">Регистрация</a>
                 <button class="btn btn-logout" id="logoutBtn" style="display: none;">Выход</button>
@@ -184,44 +278,46 @@
 
 <main class="main-content">
     <div class="event-page">
-        <section class="event-hero">
-            <div class="event-hero-inner">
-                <div class="event-meta" id="eventStatusPills"></div>
-                <h1 id="eventTitle">Ивент</h1>
-                <p class="event-lead" id="eventLead">Загрузка…</p>
+        <div class="event-wrap">
+            <section class="event-top">
+                <div class="event-top-main">
+                    <div class="event-meta" id="eventStatusPills"></div>
+                    <h1 id="eventTitle">Ивент</h1>
+                    <p class="event-lead" id="eventLead">Загрузка…</p>
+                </div>
+                <div class="event-top-aside" id="eventTimerBox" hidden>
+                    <div class="event-timer-label" id="eventTimerLabel">Таймер</div>
+                    <div class="event-timer-value" id="eventTimerValue">—</div>
+                </div>
                 <div class="event-cta">
-                    <a href="/tests" class="btn btn-primary" id="eventSolveBtn">Решать тесты</a>
-                    <button type="button" class="btn btn-secondary" id="eventOpenRulesBtn">Правила и призы</button>
+                    <a href="/tests" class="btn btn-primary" id="eventSolveBtn" style="display:none;">Решать тесты</a>
                     <button type="button" class="btn btn-secondary" id="eventOpenRatingBtn">Рейтинг</button>
+                    <button type="button" class="btn btn-secondary" id="eventOpenRulesBtn">Правила</button>
                 </div>
-            </div>
-        </section>
+            </section>
 
-        <div class="event-shell">
-            <div class="event-timer" id="eventTimerBox" style="display:none;">
-                <div class="event-timer-label" id="eventTimerLabel">Осталось времени</div>
-                <div class="event-timer-value" id="eventTimerValue">—</div>
-            </div>
+            <section class="event-prizes" id="eventPrizesBox" aria-label="Вознаграждения">
+                <p class="event-prizes-label">Вознаграждения</p>
+                <h2 class="event-prizes-title">Призовой фонд</h2>
+                <pre class="event-prizes-text" id="eventPrizes">Загрузка…</pre>
+            </section>
 
-            <div class="event-me" id="eventMeBox" style="display:none;">
-                <div>
-                    <div style="color:var(--text-secondary);font-size:0.9rem;font-weight:600;">Ваш результат</div>
-                    <div>Место: <strong id="eventMeRank">—</strong> · Очки: <strong id="eventMeScore">0</strong></div>
-                </div>
-                <div style="color:var(--text-secondary);font-size:0.88rem;">Только уникальные правильные ответы</div>
+            <div class="event-me" id="eventMeBox" hidden>
+                <div>Место <strong id="eventMeRank">—</strong> · Очки <strong id="eventMeScore">0</strong></div>
+                <div class="event-me-hint">Только уникальные правильные ответы</div>
             </div>
 
             <div class="event-tabs" role="tablist">
                 <button type="button" class="event-tab is-active" data-event-tab="rating" role="tab">Рейтинг</button>
-                <button type="button" class="event-tab" data-event-tab="rules" role="tab">Правила и вознаграждения</button>
+                <button type="button" class="event-tab" data-event-tab="rules" role="tab">Правила</button>
             </div>
 
             <div class="event-tab-panel is-active" id="eventPanelRating" data-event-panel="rating">
                 <div class="event-panel">
                     <h2>Общий рейтинг</h2>
-                    <p class="event-empty" id="eventLbEmpty" style="display:none;">Пока нет участников с засчитанными ответами</p>
+                    <p class="event-empty" id="eventLbEmpty" hidden>Пока нет засчитанных ответов</p>
                     <div class="event-table-wrap">
-                        <table class="event-table" id="eventLbTable" style="display:none;">
+                        <table class="event-table" id="eventLbTable" hidden>
                             <thead>
                                 <tr>
                                     <th>#</th>
@@ -238,22 +334,16 @@
             </div>
 
             <div class="event-tab-panel" id="eventPanelRules" data-event-panel="rules">
-                <div class="event-rules-grid">
-                    <div class="event-panel">
-                        <h2>Вознаграждения</h2>
-                        <pre class="event-text" id="eventPrizes">—</pre>
-                    </div>
-                    <div class="event-panel">
-                        <h2>Правила</h2>
-                        <pre class="event-text" id="eventRules">—</pre>
-                    </div>
+                <div class="event-panel">
+                    <h2>Правила участия</h2>
+                    <pre class="event-text" id="eventRules">—</pre>
                 </div>
             </div>
         </div>
     </div>
 </main>
 
-<script src="app.js?v=20261216e"></script>
+<script src="app.js?v=20261216h"></script>
 <script>
 (function () {
     const API = '/api';
@@ -286,8 +376,8 @@
     }
 
     function statusPill(status) {
-        if (status === 'running') return '<span class="event-pill is-live">Идёт сейчас</span>';
-        if (status === 'upcoming') return '<span class="event-pill is-soon">Скоро старт</span>';
+        if (status === 'running') return '<span class="event-pill is-live">Идёт</span>';
+        if (status === 'upcoming') return '<span class="event-pill is-soon">Скоро</span>';
         if (status === 'ended') return '<span class="event-pill is-ended">Завершён</span>';
         return '';
     }
@@ -301,12 +391,7 @@
             panel.classList.toggle('is-active', panel.getAttribute('data-event-panel') === name);
         });
         const hash = name === 'rules' ? '#rules' : '#rating';
-        if (location.hash !== hash) {
-            history.replaceState(null, '', hash);
-        }
-        if (name === 'rules') {
-            document.getElementById('eventPanelRules')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        if (location.hash !== hash) history.replaceState(null, '', hash);
     }
 
     function tabFromHash() {
@@ -324,15 +409,15 @@
         const label = document.getElementById('eventTimerLabel');
         const value = document.getElementById('eventTimerValue');
         if (!box || !label || !value) return;
-        box.style.display = 'grid';
+        box.hidden = false;
         if (now < start) {
             label.textContent = 'До начала';
             value.textContent = formatMs(start - now);
         } else if (now < end) {
-            label.textContent = 'До завершения';
+            label.textContent = 'До конца';
             value.textContent = formatMs(end - now);
         } else {
-            label.textContent = 'Ивент завершён';
+            label.textContent = 'Завершён';
             value.textContent = '00:00:00';
         }
     }
@@ -341,53 +426,53 @@
         currentEvent = event;
         document.getElementById('eventTitle').textContent = event.title || 'Ивент';
         document.title = (event.title || 'Ивент') + ' - stud.kg';
-        const start = new Date(event.startsAt).toLocaleString('ru-RU', { timeZone: 'Asia/Bishkek' });
-        const end = new Date(event.endsAt).toLocaleString('ru-RU', { timeZone: 'Asia/Bishkek' });
+        const start = new Date(event.startsAt).toLocaleString('ru-RU', {
+            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bishkek'
+        });
+        const end = new Date(event.endsAt).toLocaleString('ru-RU', {
+            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bishkek'
+        });
         document.getElementById('eventLead').textContent =
-            `Период: ${start} — ${end} (Бишкек). Один общий рейтинг для всех факультетов и курсов.`;
+            `${start} — ${end} · общий рейтинг для всех факультетов и курсов`;
         document.getElementById('eventStatusPills').innerHTML = statusPill(event.status);
         document.getElementById('eventRules').textContent = event.rules || '—';
-        document.getElementById('eventPrizes').textContent = event.prizes || '—';
+        document.getElementById('eventPrizes').textContent = event.prizes || 'Призы уточняются организаторами';
         const solveBtn = document.getElementById('eventSolveBtn');
-        if (solveBtn) {
-            if (event.status === 'running') {
-                solveBtn.style.display = '';
-            } else if (event.status === 'upcoming') {
-                solveBtn.style.display = 'none';
-            } else {
-                solveBtn.style.display = 'none';
-            }
-        }
+        if (solveBtn) solveBtn.style.display = event.status === 'running' ? '' : 'none';
         updateTimer();
         if (timerId) clearInterval(timerId);
         timerId = setInterval(updateTimer, 1000);
-        setEventTab(tabFromHash() || (event.status === 'upcoming' ? 'rules' : 'rating'));
+        const prefer = location.hash ? tabFromHash() : (event.status === 'upcoming' ? 'rules' : 'rating');
+        setEventTab(prefer);
     }
 
     function renderLeaderboard(payload) {
         const rows = payload.leaderboard || [];
         const me = payload.me;
         const meBox = document.getElementById('eventMeBox');
+        const loggedIn = !!(localStorage.getItem('token') || sessionStorage.getItem('token'));
         if (me && me.userId) {
-            meBox.style.display = 'flex';
+            meBox.hidden = false;
             document.getElementById('eventMeRank').textContent = me.rank || '—';
             document.getElementById('eventMeScore').textContent = me.score || 0;
-        } else if (localStorage.getItem('token') || sessionStorage.getItem('token')) {
-            meBox.style.display = 'flex';
+        } else if (loggedIn) {
+            meBox.hidden = false;
             document.getElementById('eventMeRank').textContent = '—';
             document.getElementById('eventMeScore').textContent = '0';
+        } else {
+            meBox.hidden = true;
         }
 
         const empty = document.getElementById('eventLbEmpty');
         const table = document.getElementById('eventLbTable');
         const body = document.getElementById('eventLbBody');
         if (!rows.length) {
-            empty.style.display = 'block';
-            table.style.display = 'none';
+            empty.hidden = false;
+            table.hidden = true;
             return;
         }
-        empty.style.display = 'none';
-        table.style.display = 'table';
+        empty.hidden = true;
+        table.hidden = false;
         const myId = me?.userId;
         body.innerHTML = rows.map((r) => `
             <tr class="${myId && Number(r.userId) === Number(myId) ? 'is-me' : ''}">
@@ -407,7 +492,8 @@
             const event = curData.event;
             if (!event) {
                 document.getElementById('eventTitle').textContent = 'Ивентов пока нет';
-                document.getElementById('eventLead').textContent = 'Когда админ запустит конкурс, здесь появятся правила, призы и общий рейтинг.';
+                document.getElementById('eventLead').textContent = 'Когда админ запустит конкурс, здесь появятся правила, призы и рейтинг.';
+                document.getElementById('eventPrizes').textContent = '—';
                 return;
             }
             renderEvent(event);
@@ -418,7 +504,7 @@
             if (lbRes.ok) renderLeaderboard(lbData);
         } catch (e) {
             console.error(e);
-            document.getElementById('eventLead').textContent = 'Не удалось загрузить ивент. Обновите страницу.';
+            document.getElementById('eventLead').textContent = 'Не удалось загрузить ивент.';
         }
     }
 
