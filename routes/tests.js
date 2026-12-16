@@ -354,10 +354,12 @@ function applyFreeOnlyFilter(questions) {
 
 
 /** Последний известный исход по каждому вопросу (по всем попыткам по порядку времени). */
-async function getTestQuestionProgressState(testId, userId) {
+async function getTestQuestionProgressState(testId, userId, { freeQuestionsOnly = false } = {}) {
   const testIdNum = parseInt(testId, 10);
+  const where = { testId: testIdNum, isDraft: false };
+  if (freeQuestionsOnly) where.isFree = true;
   const questions = await Question.findAll({
-    where: { testId: testIdNum, isDraft: false },
+    where,
     attributes: ['id'],
     order: [['id', 'ASC']]
   });
@@ -1095,13 +1097,26 @@ router.get('/usmle/tags/grouped', async (req, res) => {
     let allowedQuestionIds = null;
     if (Number.isFinite(testId) && testId > 0) {
       const test = await Test.findByPk(testId, {
-        attributes: ['id', 'programType', 'name'],
-        include: [{ model: Question, as: 'Questions', attributes: ['id'], required: false }]
+        attributes: ['id', 'programType', 'name', 'isFree'],
+        include: [{
+          model: Question,
+          as: 'Questions',
+          attributes: ['id', 'isFree'],
+          required: false
+        }]
       });
       if (!test || test.programType !== 'usmle') {
         return res.status(404).json({ error: 'USMLE тест не найден' });
       }
-      allowedQuestionIds = new Set((test.Questions || []).map((q) => q.id));
+      const paid = await assertPaidAccess(test, req);
+      if (!paid.ok) {
+        return res.status(paid.status).json({ error: paid.error });
+      }
+      const qs = test.Questions || [];
+      allowedQuestionIds = new Set(
+        (paid.freeQuestionsOnly ? qs.filter((q) => q.isFree === true || q.isFree === 1) : qs)
+          .map((q) => q.id)
+      );
     } else {
       const usmleQuestions = await Question.findAll({
         attributes: ['id'],
@@ -1202,15 +1217,14 @@ router.get('/usmle/tags/grouped', async (req, res) => {
 router.post('/usmle/custom-test/questions', async (req, res) => {
   try {
     const userId = tryGetUserIdFromRequest(req);
-    if (!userId) {
-      return res.status(401).json({ error: 'Требуется авторизация' });
-    }
-
-    const user = await User.findByPk(userId, {
-      attributes: ['id', 'email', 'username', 'usmleSubscriptionEndDate', 'isUgc']
-    });
-    if (!user) {
-      return res.status(401).json({ error: 'Пользователь не найден' });
+    let user = null;
+    if (userId) {
+      user = await User.findByPk(userId, {
+        attributes: ['id', 'email', 'username', 'usmleSubscriptionEndDate', 'isUgc']
+      });
+      if (!user) {
+        return res.status(401).json({ error: 'Пользователь не найден' });
+      }
     }
 
     const {
@@ -1235,19 +1249,23 @@ router.post('/usmle/custom-test/questions', async (req, res) => {
       return res.status(404).json({ error: 'USMLE тест не найден' });
     }
 
-    if (!(await userHasUsmleAccess(user)) && !test.isFree) {
-      return res.status(403).json({
-        error: 'Требуется активная подписка USMLE',
-        code: 'USMLE_SUBSCRIPTION_REQUIRED'
+    const paid = await assertPaidAccess(test, req);
+    if (!paid.ok) {
+      return res.status(paid.status).json({
+        error: paid.error,
+        code: paid.status === 403 ? 'USMLE_SUBSCRIPTION_REQUIRED' : undefined
       });
     }
+    const freeQuestionsOnly = !!paid.freeQuestionsOnly;
 
     const subjectIds = [...new Set((Array.isArray(subjectTagIds) ? subjectTagIds : []).map(Number).filter((n) => n > 0))];
     const systemIds = [...new Set((Array.isArray(systemTagIds) ? systemTagIds : []).map(Number).filter((n) => n > 0))];
 
-    // Все вопросы этого теста
+    // Все вопросы этого теста (для гостей / без подписки — только бесплатные)
+    const questionWhere = { testId, isDraft: false };
+    if (freeQuestionsOnly) questionWhere.isFree = true;
     const testQuestions = await Question.findAll({
-      where: { testId, isDraft: false },
+      where: questionWhere,
       attributes: ['id'],
       raw: true
     });
@@ -1289,33 +1307,40 @@ router.post('/usmle/custom-test/questions', async (req, res) => {
 
     let questionIds = candidateIds;
     if (questionMode && questionMode !== 'all') {
-      const lastOutcome = new Map();
-      const rows = await TestResult.findAll({
-        where: { userId, testId },
-        attributes: ['results', 'createdAt'],
-        order: [['createdAt', 'ASC']]
-      });
-      for (const row of rows) {
-        const r = row.results;
-        if (!r || typeof r !== 'object') continue;
-        for (const [qid, data] of Object.entries(r)) {
-          const id = parseInt(qid, 10);
-          if (!Number.isFinite(id)) continue;
-          if (data && typeof data.correct === 'boolean') {
-            lastOutcome.set(id, data.correct);
+      if (!userId) {
+        // Гость без истории: «нерешённые» = все доступные; остальные режимы пустые
+        if (questionMode !== 'unsolved') {
+          questionIds = [];
+        }
+      } else {
+        const lastOutcome = new Map();
+        const rows = await TestResult.findAll({
+          where: { userId, testId },
+          attributes: ['results', 'createdAt'],
+          order: [['createdAt', 'ASC']]
+        });
+        for (const row of rows) {
+          const r = row.results;
+          if (!r || typeof r !== 'object') continue;
+          for (const [qid, data] of Object.entries(r)) {
+            const id = parseInt(qid, 10);
+            if (!Number.isFinite(id)) continue;
+            if (data && typeof data.correct === 'boolean') {
+              lastOutcome.set(id, data.correct);
+            }
           }
         }
-      }
 
-      const pool = [];
-      for (const qId of questionIds) {
-        const outcome = lastOutcome.get(qId);
-        if (questionMode === 'unsolved' && outcome === undefined) pool.push(qId);
-        else if (questionMode === 'solved' && outcome !== undefined) pool.push(qId);
-        else if (questionMode === 'correct' && outcome === true) pool.push(qId);
-        else if (questionMode === 'incorrect' && outcome === false) pool.push(qId);
+        const pool = [];
+        for (const qId of questionIds) {
+          const outcome = lastOutcome.get(qId);
+          if (questionMode === 'unsolved' && outcome === undefined) pool.push(qId);
+          else if (questionMode === 'solved' && outcome !== undefined) pool.push(qId);
+          else if (questionMode === 'correct' && outcome === true) pool.push(qId);
+          else if (questionMode === 'incorrect' && outcome === false) pool.push(qId);
+        }
+        questionIds = pool;
       }
-      questionIds = pool;
     }
 
     if (!questionIds.length) {
@@ -2009,14 +2034,17 @@ router.get('/tests/:testId/progress', async (req, res) => {
       if (!user) userId = null;
     }
 
-    const state = await getTestQuestionProgressState(testId, userId);
+    const state = await getTestQuestionProgressState(testId, userId, {
+      freeQuestionsOnly: !!paid.freeQuestionsOnly
+    });
     res.json({
       totalQuestions: state.totalQuestions,
       solved: state.solved,
       unsolved: state.unsolved,
       correct: state.correct,
       incorrect: state.incorrect,
-      favorites: state.favorites
+      favorites: state.favorites,
+      freeQuestionsOnly: !!paid.freeQuestionsOnly
     });
   } catch (error) {
     console.error('Ошибка прогресса по тесту:', error);
@@ -2054,13 +2082,14 @@ router.get('/tests/:testId', async (req, res) => {
     // Преобразуем в JSON и убеждаемся, что isCorrect присутствует
     const testData = test.toJSON();
     testData.Questions = await loadTestQuestionsPlain(test.id);
+    testData.freeQuestionsOnly = !!paid.freeQuestionsOnly;
+    testData.hasFreeQuestions = !!paid.freeQuestionsOnly && !testData.isFree;
     
     // Явно проверяем и нормализуем isCorrect для всех ответов
     // ВАЖНО: Делаем это ПОСЛЕ toJSON(), чтобы получить чистые данные
     if (testData.Questions) {
       if (paid.freeQuestionsOnly) {
         testData.Questions = applyFreeOnlyFilter(testData.Questions);
-        testData.freeQuestionsOnly = true;
       }
       testData.Questions.forEach(q => {
         if (q.Answers && Array.isArray(q.Answers)) {
@@ -2132,7 +2161,9 @@ router.post('/tests/:testId/questions', async (req, res) => {
       if (!hasAny) {
         return res.status(400).json({ error: 'Выберите хотя бы один режим вопросов' });
       }
-      const state = await getTestQuestionProgressState(req.params.testId, filterUserId);
+      const state = await getTestQuestionProgressState(req.params.testId, filterUserId, {
+        freeQuestionsOnly: !!paid.freeQuestionsOnly
+      });
       const pool = buildQuestionFilterPool(questionFilters, state);
       if (pool.size === 0) {
         return res.status(400).json({ error: 'Нет вопросов по выбранным режимам' });

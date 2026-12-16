@@ -596,7 +596,7 @@
 </main>
 
 <div id="notification" class="notification"></div>
-<script defer src="app.js?v=20261216i"></script>
+<script defer src="app.js?v=20261216p"></script>
 <script src="usmle-app.js"></script>
 <script>
     const API_URL = '/api';
@@ -811,12 +811,6 @@
     /* ── Start test ── */
     async function startCustomTest() {
         const token = localStorage.getItem('token');
-        if (!token) {
-            if (typeof showNotification === 'function') showNotification('Войдите в аккаунт', 'error');
-            setTimeout(() => { window.location.href = '/login'; }, 1200);
-            return;
-        }
-
         const questionCount = parseInt(document.getElementById('qCountInput').value, 10) || 40;
         const instantFeedbackMode = testMode === 'instant';
 
@@ -825,12 +819,11 @@
         btn.innerHTML = '<span class="btn-spinner"></span>Подбираем вопросы…';
 
         try {
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers.Authorization = `Bearer ${token}`;
             const res = await fetch(`${API_URL}/tests/usmle/custom-test/questions`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
+                headers,
                 body: JSON.stringify({
                     testId: currentTestId,
                     subjectTagIds: [...selectedSubjectIds],
@@ -842,7 +835,7 @@
                 })
             });
 
-            if (res.status === 401) {
+            if (res.status === 401 && token) {
                 localStorage.removeItem('token');
                 if (typeof showNotification === 'function')
                     showNotification('Сессия истекла. Войдите снова — подписка сохранена.', 'error');
@@ -958,11 +951,9 @@
         if (typeof initTheme === 'function') initTheme();
         if (typeof loadUser === 'function') await loadUser();
         if (typeof setupEventListeners === 'function') setupEventListeners();
+        // Гости могут проходить бесплатные банки / бесплатные вопросы без регистрации
         if (window.UsmleApp && typeof window.UsmleApp.requireUsmleAccess === 'function') {
-            if (!window.UsmleApp.requireUsmleAccess({ requireAuth: true })) return;
-        } else if (!localStorage.getItem('token')) {
-            window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-            return;
+            if (!window.UsmleApp.requireUsmleAccess({ requireAuth: false })) return;
         }
         await loadTags();
     });

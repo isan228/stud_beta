@@ -150,8 +150,22 @@
         </div>
     </footer>
 
+    <div id="registerModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 480px;">
+            <span class="modal-close" id="registerModalClose">&times;</span>
+            <h2 id="registerModalTitle">Подписка требуется</h2>
+            <p id="registerModalText" style="margin-bottom: 1.5rem; color: var(--text-secondary);">
+                Без регистрации доступны только бесплатные тесты.
+            </p>
+            <div id="subscriptionModalActions" style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+                <a href="/register" id="subscriptionModalPrimaryBtn" class="btn btn-primary">Регистрация и оплата</a>
+                <a href="/login" id="subscriptionModalSecondaryBtn" class="btn btn-secondary">Войти</a>
+            </div>
+        </div>
+    </div>
+
     <div id="notification" class="notification"></div>
-    <script defer src="app.js?v=20261216i"></script>
+    <script defer src="app.js?v=20261216p"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             initTheme();

@@ -2872,7 +2872,8 @@ if (window.location.pathname.includes('/admin') || document.getElementById('admi
 
     function canAccessTest(test) {
         if (!test) return false;
-        if (test.isFree || test.hasFreeQuestions) return true;
+        // isFree / hasFreeQuestions / freeQuestionsOnly — доступны гостям и без подписки
+        if (test.isFree || test.hasFreeQuestions || test.freeQuestionsOnly) return true;
         if ((test.programType || 'university') === 'usmle') {
             return hasActiveUsmleSubscription();
         }
