@@ -153,6 +153,7 @@ const pages = {
   '/favorites': 'favorites.html',
   '/profile': 'profile.html',
   '/rating': 'rating.html',
+  '/event': 'event.html',
   '/contact': 'contact.html',
   '/login': 'login.html',
   '/register': 'register.html',

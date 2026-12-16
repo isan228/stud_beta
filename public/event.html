@@ -12,7 +12,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Ивент - stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261216f">
+    <link rel="stylesheet" href="styles.css?v=20261216g">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&display=swap">
     <style>
         body.event-body {
             min-height: 100vh;
@@ -67,10 +68,13 @@
         }
         .event-timer-label { font-size: 0.9rem; color: var(--text-secondary); font-weight: 600; }
         .event-timer-value {
-            font-size: clamp(1.5rem, 3.5vw, 2rem);
-            font-weight: 800;
-            letter-spacing: -0.03em;
+            font-family: "IBM Plex Mono", "Consolas", "Courier New", monospace;
+            font-size: clamp(1.55rem, 3.6vw, 2rem);
+            font-weight: 600;
+            letter-spacing: 0.06em;
             font-variant-numeric: tabular-nums;
+            font-feature-settings: "tnum" 1, "lnum" 1;
+            line-height: 1.1;
         }
         .event-me {
             background: color-mix(in srgb, var(--primary-color) 8%, var(--card-bg));
