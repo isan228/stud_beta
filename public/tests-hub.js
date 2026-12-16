@@ -257,60 +257,113 @@
     if (testBox) testBox.style.display = kind === 'tests' ? '' : 'none';
   }
 
-  async function loadStatsPanel() {
-    const box = document.getElementById('statsResultsList');
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    if (!s) return null;
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    if (m >= 60) {
+      const h = Math.floor(m / 60);
+      return `${h} ч ${m % 60} мин`;
+    }
+    return `${m}:${String(r).padStart(2, '0')}`;
+  }
+
+  async function loadHistoryPanel() {
+    const box = document.getElementById('historyResultsList') || document.getElementById('statsResultsList');
+    const summary = document.getElementById('historySummary');
     if (!box) return;
     if (!token()) {
-      box.innerHTML = '<div class="tests-hub-empty">Войдите, чтобы видеть статистику</div>';
+      box.innerHTML = '<div class="tests-hub-empty">Войдите, чтобы видеть историю тестов</div>';
+      if (summary) summary.hidden = true;
       return;
     }
-    box.innerHTML = '<div class="tests-hub-loading">Загрузка статистики...</div>';
+    box.innerHTML = '<div class="tests-hub-loading">Загрузка истории...</div>';
+    if (summary) summary.hidden = true;
     try {
       const res = await fetch(`${API}/stats?limit=100`, { headers: authHeaders() });
       if (!res.ok) throw new Error('fail');
       const data = await res.json();
       const rows = data.recentResults || [];
+      const stats = data.stats || {};
+
+      if (summary) {
+        summary.hidden = false;
+        summary.innerHTML = `
+          <div class="tests-history-stat">
+            <strong>${stats.totalTestsCompleted || rows.length || 0}</strong>
+            <span>прохождений</span>
+          </div>
+          <div class="tests-history-stat">
+            <strong>${stats.totalQuestionsAnswered || 0}</strong>
+            <span>ответов</span>
+          </div>
+          <div class="tests-history-stat">
+            <strong>${stats.accuracy || 0}%</strong>
+            <span>точность</span>
+          </div>
+          <div class="tests-history-stat">
+            <strong>${stats.currentStreak || 0}</strong>
+            <span>серия дней</span>
+          </div>`;
+      }
+
       if (!rows.length) {
-        box.innerHTML = '<div class="tests-hub-empty">Пока нет пройденных тестов</div>';
+        box.innerHTML = '<div class="tests-hub-empty">Пока нет пройденных тестов. Пройдите любой тест — он появится здесь.</div>';
         return;
       }
+
       box.innerHTML = rows.map((r) => {
         const pct = r.totalQuestions ? Math.round((r.score / r.totalQuestions) * 100) : 0;
-        const date = new Date(r.createdAt).toLocaleDateString('ru-RU', {
-          day: 'numeric', month: 'long', year: 'numeric'
+        const tone = pct >= 80 ? 'is-good' : (pct >= 60 ? 'is-ok' : 'is-bad');
+        const date = new Date(r.createdAt).toLocaleString('ru-RU', {
+          day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
         });
         const testName = r.Test?.name || 'Тест';
         const subjectName = r.Test?.Subject?.name || '';
+        const timeLabel = formatDuration(r.timeSpent);
+        const testId = r.testId || r.Test?.id;
         return `
-          <button type="button" class="tests-stats-card" data-result-id="${r.id}">
-            <div class="tests-stats-card-body">
+          <div class="tests-history-card ${tone}">
+            <div class="tests-history-card-main">
               <h3 class="tests-stats-card-title">${escapeHtml(testName)}</h3>
               <p class="tests-stats-card-meta">
-                ${escapeHtml(subjectName)}${subjectName ? ' · ' : ''}${date} · ${r.totalQuestions} ${questionsWord(r.totalQuestions)}
+                ${escapeHtml(subjectName)}${subjectName ? ' · ' : ''}${date}
+                ${timeLabel ? ` · ${timeLabel}` : ''}
+              </p>
+              <p class="tests-history-card-scoreline">
+                ${r.score}/${r.totalQuestions} верно · ${r.totalQuestions} ${questionsWord(r.totalQuestions)}
               </p>
             </div>
-            <div class="tests-stats-card-score">${pct}%</div>
-            ${CHEVRON}
-          </button>`;
+            <div class="tests-history-card-aside">
+              <div class="tests-stats-card-score">${pct}%</div>
+              <div class="tests-history-card-actions">
+                <a class="btn btn-secondary btn-sm" href="/test-review?resultId=${encodeURIComponent(r.id)}">Разбор</a>
+                ${testId ? `<a class="btn btn-primary btn-sm" href="/test-settings?id=${encodeURIComponent(testId)}">Ещё раз</a>` : ''}
+              </div>
+            </div>
+          </div>`;
       }).join('');
     } catch (e) {
-      box.innerHTML = '<div class="tests-hub-empty">Ошибка загрузки статистики</div>';
+      box.innerHTML = '<div class="tests-hub-empty">Ошибка загрузки истории</div>';
+      if (summary) summary.hidden = true;
     }
   }
 
   function switchTab(tab) {
+    const resolved = tab === 'stats' ? 'history' : tab;
     document.querySelectorAll('.tests-hub-tab').forEach((btn) => {
-      const on = btn.getAttribute('data-tab') === tab;
+      const on = btn.getAttribute('data-tab') === resolved;
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     document.querySelectorAll('.tests-hub-panel').forEach((panel) => {
-      const on = panel.getAttribute('data-panel') === tab;
+      const on = panel.getAttribute('data-panel') === resolved;
       panel.classList.toggle('active', on);
       panel.hidden = !on;
     });
-    if (tab === 'favorites') loadFavoritesPanel();
-    if (tab === 'stats') loadStatsPanel();
+    if (resolved === 'favorites') loadFavoritesPanel();
+    if (resolved === 'history') loadHistoryPanel();
   }
 
   function bindUi() {
@@ -407,7 +460,7 @@
     bindUi();
 
     const hash = (location.hash || '').replace('#', '');
-    if (hash === 'favorites' || hash === 'stats') switchTab(hash);
+    if (hash === 'favorites' || hash === 'stats' || hash === 'history') switchTab(hash);
     else switchTab('subjects');
 
     await loadSubjects();

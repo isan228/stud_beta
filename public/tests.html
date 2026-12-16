@@ -19,8 +19,8 @@
     <title>Тесты - stud.kg</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=20261215i">
-    <link rel="stylesheet" href="tests-hub.css?v=20261214e">
+    <link rel="stylesheet" href="styles.css?v=20261216j">
+    <link rel="stylesheet" href="tests-hub.css?v=20261216k">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=Syne:wght@600;700&display=swap" media="print" onload="this.media='all'">
 </head>
 
@@ -89,9 +89,9 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                     Избранное
                 </button>
-                <button type="button" class="tests-hub-tab" data-tab="stats" role="tab" aria-selected="false">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-                    Статистика
+                <button type="button" class="tests-hub-tab" data-tab="history" role="tab" aria-selected="false">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                    История
                 </button>
             </nav>
 
@@ -119,9 +119,14 @@
                 <div id="favTestsList" class="tests-subject-grid" style="display:none;"></div>
             </section>
 
-            <section class="tests-hub-panel" id="panelStats" data-panel="stats" hidden>
-                <div id="statsResultsList" class="tests-stats-list">
-                    <div class="tests-hub-loading">Загрузка статистики...</div>
+            <section class="tests-hub-panel" id="panelHistory" data-panel="history" hidden>
+                <div class="tests-history-head">
+                    <h2 class="tests-history-title">История ваших тестов</h2>
+                    <p class="tests-history-lead">Последние прохождения: результат, точность и разбор</p>
+                </div>
+                <div id="historySummary" class="tests-history-summary" hidden></div>
+                <div id="historyResultsList" class="tests-stats-list">
+                    <div class="tests-hub-loading">Загрузка истории...</div>
                 </div>
             </section>
         </div>
@@ -179,7 +184,7 @@
         </div>
     </div>
 
-    <script defer src="app.js?v=20261215m"></script>
-    <script src="tests-hub.js?v=20261209e"></script>
+    <script defer src="app.js?v=20261216i"></script>
+    <script src="tests-hub.js?v=20261216k"></script>
 </body>
 </html>
