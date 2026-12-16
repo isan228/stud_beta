@@ -290,7 +290,7 @@
                     <div class="event-timer-value" id="eventTimerValue">—</div>
                 </div>
                 <div class="event-cta">
-                    <a href="/tests" class="btn btn-primary" id="eventSolveBtn" style="display:none;">Решать тесты</a>
+                    <a href="/tests" class="btn btn-primary" id="eventSolveBtn">Перейти к тестам</a>
                     <button type="button" class="btn btn-secondary" id="eventOpenRatingBtn">Рейтинг</button>
                     <button type="button" class="btn btn-secondary" id="eventOpenRulesBtn">Правила</button>
                 </div>
@@ -438,7 +438,11 @@
         document.getElementById('eventRules').textContent = event.rules || '—';
         document.getElementById('eventPrizes').textContent = event.prizes || 'Призы уточняются организаторами';
         const solveBtn = document.getElementById('eventSolveBtn');
-        if (solveBtn) solveBtn.style.display = event.status === 'running' ? '' : 'none';
+        if (solveBtn) {
+            solveBtn.style.display = '';
+            solveBtn.textContent = 'Перейти к тестам';
+            solveBtn.setAttribute('href', '/tests');
+        }
         updateTimer();
         if (timerId) clearInterval(timerId);
         timerId = setInterval(updateTimer, 1000);
