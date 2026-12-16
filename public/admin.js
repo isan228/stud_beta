@@ -4473,6 +4473,12 @@ function setupAdminEventListeners() {
             }
         });
     });
+    const facultyStatsLoadBtn = document.getElementById('facultyStatsLoadBtn');
+    if (facultyStatsLoadBtn) {
+        facultyStatsLoadBtn.addEventListener('click', loadFacultyStats);
+    }
+    document.getElementById('facultyStatsUniversity')?.addEventListener('change', loadFacultyStats);
+
     const analyticsLoadBtn = document.getElementById('analyticsLoadBtn');
     if (analyticsLoadBtn) {
         analyticsLoadBtn.addEventListener('click', loadAdminAnalytics);
@@ -8850,6 +8856,157 @@ function switchTab(tabName, usmleSection) {
         case 'analytics':
             loadAdminAnalytics();
             break;
+        case 'facultyStats':
+            loadFacultyStats();
+            break;
+    }
+}
+
+async function loadFacultyStatsUniversities() {
+    const select = document.getElementById('facultyStatsUniversity');
+    if (!select) return;
+    const current = select.value;
+    try {
+        const response = await fetch(`${ADMIN_API_URL}/universities?compact=1`, {
+            headers: { 'Authorization': `Bearer ${currentAdminToken}` }
+        });
+        if (!response.ok) return;
+        const list = await response.json();
+        const opts = ['<option value="">Все университеты</option>']
+            .concat((list || []).map((u) => {
+                const label = u.shortName || u.name;
+                return `<option value="${u.id}">${escapeHtml(label)}</option>`;
+            }));
+        select.innerHTML = opts.join('');
+        if (current) select.value = current;
+    } catch (e) {
+        console.error('facultyStats universities:', e);
+    }
+}
+
+function renderFacultyCourseCells(byCourse, courses) {
+    const keys = (courses && courses.length) ? courses.map(String) : ['1', '2', '3', '4', '5', '6'];
+    return keys.map((c) => `<td style="text-align:center;">${Number(byCourse?.[c] || 0)}</td>`).join('')
+        + `<td style="text-align:center;">${Number(byCourse?.none || 0)}</td>`;
+}
+
+function renderFacultyStatsTable(data) {
+    const wrap = document.getElementById('facultyStatsList');
+    if (!wrap) return;
+    const courses = data.courses || [1, 2, 3, 4, 5, 6];
+    const courseHeads = courses.map((c) => `<th style="text-align:center;">${c} курс</th>`).join('')
+        + '<th style="text-align:center;">Без курса</th>';
+
+    const rows = [];
+    for (const uni of (data.universities || [])) {
+        rows.push(`
+            <tr class="faculty-stats-uni-row">
+                <td colspan="${5 + courses.length}" style="background:var(--bg-secondary);font-weight:700;">
+                    ${escapeHtml(uni.shortName || uni.name)}
+                    <span style="font-weight:500;color:var(--text-muted);margin-left:0.5rem;">
+                        ${uni.users} польз. · ${uni.activeSubs} акт. подп.
+                    </span>
+                </td>
+            </tr>
+        `);
+        for (const fac of (uni.faculties || [])) {
+            if (!fac.users && fac.isActive === false) continue;
+            rows.push(`
+                <tr>
+                    <td style="padding-left:1.25rem;">${escapeHtml(fac.shortName || fac.name)}${fac.isActive === false ? ' <span style="color:var(--text-muted);">(выкл.)</span>' : ''}</td>
+                    <td style="text-align:center;font-weight:600;">${fac.users}</td>
+                    <td style="text-align:center;">${fac.activeSubs}</td>
+                    ${renderFacultyCourseCells(fac.byCourse, courses)}
+                </tr>
+            `);
+        }
+        if (uni.noFaculty?.users > 0) {
+            rows.push(`
+                <tr>
+                    <td style="padding-left:1.25rem;color:var(--text-muted);">Без факультета</td>
+                    <td style="text-align:center;font-weight:600;">${uni.noFaculty.users}</td>
+                    <td style="text-align:center;">${uni.noFaculty.activeSubs}</td>
+                    ${renderFacultyCourseCells(uni.noFaculty.byCourse, courses)}
+                </tr>
+            `);
+        }
+        if (!(uni.faculties || []).length && !(uni.noFaculty?.users > 0)) {
+            rows.push(`
+                <tr>
+                    <td colspan="${5 + courses.length}" style="padding-left:1.25rem;color:var(--text-muted);">Нет пользователей</td>
+                </tr>
+            `);
+        }
+    }
+
+    if (data.orphan?.users > 0) {
+        rows.push(`
+            <tr class="faculty-stats-uni-row">
+                <td colspan="${5 + courses.length}" style="background:var(--bg-secondary);font-weight:700;">
+                    Без университета
+                    <span style="font-weight:500;color:var(--text-muted);margin-left:0.5rem;">
+                        ${data.orphan.users} польз. · ${data.orphan.activeSubs} акт. подп.
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td style="padding-left:1.25rem;color:var(--text-muted);">—</td>
+                <td style="text-align:center;font-weight:600;">${data.orphan.users}</td>
+                <td style="text-align:center;">${data.orphan.activeSubs}</td>
+                ${renderFacultyCourseCells(data.orphan.byCourse, courses)}
+            </tr>
+        `);
+    }
+
+    if (!rows.length) {
+        wrap.innerHTML = '<p class="page-description">Нет данных</p>';
+        return;
+    }
+
+    wrap.innerHTML = `
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Факультет</th>
+                    <th style="text-align:center;">Пользователи</th>
+                    <th style="text-align:center;">Акт. подписки</th>
+                    ${courseHeads}
+                </tr>
+            </thead>
+            <tbody>${rows.join('')}</tbody>
+        </table>
+    `;
+}
+
+async function loadFacultyStats() {
+    await loadFacultyStatsUniversities();
+    const uniSelect = document.getElementById('facultyStatsUniversity');
+    const universityId = uniSelect?.value || '';
+    const params = new URLSearchParams();
+    if (universityId) params.set('universityId', universityId);
+
+    try {
+        const response = await fetch(`${ADMIN_API_URL}/faculty-stats?${params}`, {
+            headers: { 'Authorization': `Bearer ${currentAdminToken}` }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            showNotification(data.error || 'Не удалось загрузить статистику факультетов', 'error');
+            return;
+        }
+        const s = data.summary || {};
+        const set = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = String(val ?? 0);
+        };
+        set('facultyStatsTotalUsers', s.totalUsers);
+        set('facultyStatsActiveSubs', s.activeSubs);
+        set('facultyStatsWithFaculty', s.withFaculty);
+        set('facultyStatsWithoutFaculty', s.withoutFaculty);
+        renderFacultyStatsTable(data);
+    } catch (e) {
+        console.error('loadFacultyStats:', e);
+        showNotification('Ошибка соединения', 'error');
     }
 }
 

@@ -881,6 +881,156 @@ router.get('/analytics', adminAuth, requireFullAdmin, async (req, res) => {
 });
 
 // Статистика для админки
+/**
+ * Статистика пользователей по факультетам (и курсам).
+ * Query: universityId — опциональный фильтр.
+ */
+router.get('/faculty-stats', adminAuth, requireFullAdmin, async (req, res) => {
+  try {
+    const universityId = req.query.universityId ? parseInt(req.query.universityId, 10) : null;
+    const uniWhere = Number.isFinite(universityId) && universityId > 0
+      ? { id: universityId }
+      : undefined;
+
+    const [universities, faculties, aggRows] = await Promise.all([
+      University.findAll({
+        where: uniWhere,
+        attributes: ['id', 'name', 'shortName', 'isActive'],
+        order: [['name', 'ASC']]
+      }),
+      Faculty.findAll({
+        where: Number.isFinite(universityId) && universityId > 0
+          ? { universityId }
+          : undefined,
+        attributes: ['id', 'name', 'shortName', 'universityId', 'isActive', 'sortOrder'],
+        order: [['sortOrder', 'ASC'], ['name', 'ASC']]
+      }),
+      sequelize.query(
+        `
+        SELECT
+          "universityId",
+          "facultyId",
+          "course",
+          COUNT(*)::int AS users,
+          COUNT(*) FILTER (
+            WHERE "subscriptionEndDate" IS NOT NULL AND "subscriptionEndDate" > NOW()
+          )::int AS "activeSubs"
+        FROM "Users"
+        WHERE ($1::int IS NULL OR "universityId" = $1)
+        GROUP BY "universityId", "facultyId", "course"
+        `,
+        {
+          bind: [Number.isFinite(universityId) && universityId > 0 ? universityId : null],
+          type: QueryTypes.SELECT
+        }
+      )
+    ]);
+
+    const emptyCourses = () => {
+      const o = {};
+      for (const c of ALLOWED_COURSES) o[String(c)] = 0;
+      o.none = 0;
+      return o;
+    };
+
+    const facultyMap = new Map();
+    for (const f of faculties) {
+      facultyMap.set(f.id, {
+        id: f.id,
+        name: f.name,
+        shortName: f.shortName || f.name,
+        universityId: f.universityId,
+        isActive: f.isActive !== false,
+        users: 0,
+        activeSubs: 0,
+        byCourse: emptyCourses()
+      });
+    }
+
+    const uniStats = new Map();
+    for (const u of universities) {
+      uniStats.set(u.id, {
+        id: u.id,
+        name: u.name,
+        shortName: u.shortName || u.name,
+        isActive: u.isActive !== false,
+        users: 0,
+        activeSubs: 0,
+        faculties: [],
+        noFaculty: { users: 0, activeSubs: 0, byCourse: emptyCourses() }
+      });
+    }
+
+    // Пользователи без университета (только если нет фильтра)
+    let orphan = { users: 0, activeSubs: 0, byCourse: emptyCourses() };
+
+    const bumpCourse = (byCourse, course, users, activeSubs) => {
+      const key = course == null || course === '' ? 'none' : String(course);
+      if (!(key in byCourse)) byCourse[key] = 0;
+      byCourse[key] += users;
+    };
+
+    for (const row of aggRows) {
+      const users = Number(row.users) || 0;
+      const activeSubs = Number(row.activeSubs) || 0;
+      const course = row.course;
+      const uid = row.universityId == null ? null : Number(row.universityId);
+      const fid = row.facultyId == null ? null : Number(row.facultyId);
+
+      if (!uid || !uniStats.has(uid)) {
+        orphan.users += users;
+        orphan.activeSubs += activeSubs;
+        bumpCourse(orphan.byCourse, course, users, activeSubs);
+        continue;
+      }
+
+      const uni = uniStats.get(uid);
+      uni.users += users;
+      uni.activeSubs += activeSubs;
+
+      if (fid && facultyMap.has(fid) && facultyMap.get(fid).universityId === uid) {
+        const fac = facultyMap.get(fid);
+        fac.users += users;
+        fac.activeSubs += activeSubs;
+        bumpCourse(fac.byCourse, course, users, activeSubs);
+      } else {
+        uni.noFaculty.users += users;
+        uni.noFaculty.activeSubs += activeSubs;
+        bumpCourse(uni.noFaculty.byCourse, course, users, activeSubs);
+      }
+    }
+
+    for (const fac of facultyMap.values()) {
+      const uni = uniStats.get(fac.universityId);
+      if (uni) uni.faculties.push(fac);
+    }
+
+    for (const uni of uniStats.values()) {
+      uni.faculties.sort((a, b) => b.users - a.users || a.name.localeCompare(b.name, 'ru'));
+    }
+
+    const list = [...uniStats.values()].sort((a, b) => b.users - a.users || a.name.localeCompare(b.name, 'ru'));
+    const summary = {
+      totalUsers: list.reduce((s, u) => s + u.users, 0) + orphan.users,
+      withFaculty: [...facultyMap.values()].reduce((s, f) => s + f.users, 0),
+      withoutFaculty: list.reduce((s, u) => s + u.noFaculty.users, 0) + orphan.users,
+      activeSubs: list.reduce((s, u) => s + u.activeSubs, 0) + orphan.activeSubs,
+      universities: list.length,
+      faculties: facultyMap.size
+    };
+
+    res.json({
+      summary,
+      universities: list,
+      orphan: orphan.users > 0 ? orphan : null,
+      courses: ALLOWED_COURSES
+    });
+  } catch (error) {
+    console.error('Ошибка faculty-stats:', error);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
 router.get('/dashboard/stats', adminAuth, requireFullAdmin, async (req, res) => {
   try {
     const now = new Date();

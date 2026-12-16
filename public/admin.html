@@ -102,6 +102,10 @@
                                 <span class="admin-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19V10M12 19V5M19 19v-7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></span>
                                 <span class="admin-tab-label">Аналитика</span>
                             </button>
+                            <button type="button" class="admin-tab" data-tab="facultyStats" data-title="Статистика факультетов">
+                                <span class="admin-tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V9M9 19V5M14 19v-7M19 19V7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><path d="M3 19h18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></span>
+                                <span class="admin-tab-label">Факул. статистика</span>
+                            </button>
                         </div>
 
                         <div class="admin-nav-group">
@@ -1347,6 +1351,49 @@
                         <p class="page-description" style="margin:0 0 1rem;">Фото и/или видео + ключевые слова. Ссылки появляются только в тексте объяснения USMLE.</p>
                         <div id="medicalImagesList" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
                     </div>
+                </div>
+
+                <div id="facultyStatsTab" class="admin-tab-content">
+                    <div class="admin-section-header">
+                        <h2>Статистика факультетов</h2>
+                        <p class="page-description" style="margin:0;">Пользователи и активные подписки по университетам, факультетам и курсам</p>
+                    </div>
+                    <div class="admin-analytics-filters" style="gap:0.75rem;align-items:flex-end;flex-wrap:wrap;">
+                        <div class="form-group" style="margin:0;min-width:220px;">
+                            <label for="facultyStatsUniversity">Университет</label>
+                            <select id="facultyStatsUniversity" class="form-group input">
+                                <option value="">Все университеты</option>
+                            </select>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="facultyStatsLoadBtn">Обновить</button>
+                    </div>
+                    <div class="admin-stats-grid admin-analytics-summary" id="facultyStatsSummary" style="margin-top:1rem;">
+                        <div class="admin-stat-card">
+                            <div class="admin-stat-info">
+                                <div class="admin-stat-value" id="facultyStatsTotalUsers">0</div>
+                                <div class="admin-stat-label">Пользователей</div>
+                            </div>
+                        </div>
+                        <div class="admin-stat-card">
+                            <div class="admin-stat-info">
+                                <div class="admin-stat-value" id="facultyStatsActiveSubs">0</div>
+                                <div class="admin-stat-label">Активных подписок</div>
+                            </div>
+                        </div>
+                        <div class="admin-stat-card">
+                            <div class="admin-stat-info">
+                                <div class="admin-stat-value" id="facultyStatsWithFaculty">0</div>
+                                <div class="admin-stat-label">С факультетом</div>
+                            </div>
+                        </div>
+                        <div class="admin-stat-card">
+                            <div class="admin-stat-info">
+                                <div class="admin-stat-value" id="facultyStatsWithoutFaculty">0</div>
+                                <div class="admin-stat-label">Без факультета</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="facultyStatsList" class="admin-table-container" style="margin-top:1.25rem;"></div>
                 </div>
 
                 <div id="analyticsTab" class="admin-tab-content">
@@ -2805,7 +2852,7 @@
 
     <div id="notification" class="notification"></div>
     <script src="question-image-form.js"></script>
-    <script src="admin.js?v=20261215g"></script>
+    <script src="admin.js?v=20261216a"></script>
     <script src="admin-mail.js"></script>
     <!-- app.js не нужен на странице админки, чтобы избежать конфликтов -->
 </body>
