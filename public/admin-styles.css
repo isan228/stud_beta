@@ -2583,3 +2583,45 @@ html.admin-html .modal .btn {
         padding: 1rem;
     }
 }
+
+/* Event datetime calendar pickers */
+.event-datetime-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+.event-datetime-field .event-datetime-input,
+.event-datetime-field .flatpickr-input {
+    width: 100%;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1.1rem;
+    padding-right: 2.4rem;
+}
+.flatpickr-calendar.event-fp-calendar {
+    font-family: inherit;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+    border: 1px solid var(--border-light, #e2e8f0);
+}
+.flatpickr-calendar.event-fp-calendar .flatpickr-months .flatpickr-month,
+.flatpickr-calendar.event-fp-calendar .flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-calendar.event-fp-calendar span.flatpickr-weekday {
+    color: #1e3a5f;
+}
+.flatpickr-calendar.event-fp-calendar .flatpickr-day.selected,
+.flatpickr-calendar.event-fp-calendar .flatpickr-day.startRange,
+.flatpickr-calendar.event-fp-calendar .flatpickr-day.endRange {
+    background: #2563eb;
+    border-color: #2563eb;
+}
+.flatpickr-calendar.event-fp-calendar .flatpickr-time input:hover,
+.flatpickr-calendar.event-fp-calendar .flatpickr-time .flatpickr-am-pm:hover {
+    background: rgba(37, 99, 235, 0.08);
+}
+@media (max-width: 640px) {
+    .event-datetime-row {
+        grid-template-columns: 1fr;
+    }
+}

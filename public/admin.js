@@ -4481,6 +4481,7 @@ function setupAdminEventListeners() {
 
     document.getElementById('eventForm')?.addEventListener('submit', saveAdminEvent);
     document.getElementById('eventResetBtn')?.addEventListener('click', resetEventForm);
+    initEventDatePickers();
 
     const analyticsLoadBtn = document.getElementById('analyticsLoadBtn');
     if (analyticsLoadBtn) {
@@ -9033,19 +9034,105 @@ function eventStatusLabel(status) {
     return status || '—';
 }
 
+let eventStartsPicker = null;
+let eventEndsPicker = null;
+
+function getEventDatetimeValue(inputId) {
+    const el = document.getElementById(inputId);
+    if (!el) return '';
+    const fp = el._flatpickr;
+    if (fp && fp.selectedDates?.[0]) {
+        return toDatetimeLocalValue(fp.selectedDates[0]);
+    }
+    return String(el.value || '').trim();
+}
+
+function setEventDatetimeValue(picker, value) {
+    if (!picker) return;
+    if (!value) {
+        picker.clear();
+        return;
+    }
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) {
+        picker.clear();
+        return;
+    }
+    picker.setDate(d, false);
+}
+
+function initEventDatePickers() {
+    if (typeof flatpickr !== 'function') {
+        ['eventStartsAt', 'eventEndsAt'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (!el || el._flatpickr) return;
+            el.removeAttribute('readonly');
+            el.type = 'datetime-local';
+            el.placeholder = '';
+        });
+        return;
+    }
+    if (eventStartsPicker || eventEndsPicker) return;
+
+    const locale = (typeof flatpickr !== 'undefined' && flatpickr.l10ns?.ru)
+        ? flatpickr.l10ns.ru
+        : 'default';
+
+    const shared = {
+        enableTime: true,
+        time_24hr: true,
+        allowInput: false,
+        disableMobile: true,
+        minuteIncrement: 5,
+        dateFormat: 'd.m.Y H:i',
+        locale,
+        onReady(_, __, fp) {
+            fp.calendarContainer?.classList.add('event-fp-calendar');
+        }
+    };
+
+    eventStartsPicker = flatpickr('#eventStartsAt', {
+        ...shared,
+        onChange(selectedDates) {
+            if (!eventEndsPicker) return;
+            if (selectedDates?.[0]) {
+                eventEndsPicker.set('minDate', selectedDates[0]);
+                const endDate = eventEndsPicker.selectedDates?.[0];
+                if (endDate && endDate < selectedDates[0]) {
+                    eventEndsPicker.setDate(selectedDates[0], false);
+                }
+            } else {
+                eventEndsPicker.set('minDate', null);
+            }
+        }
+    });
+
+    eventEndsPicker = flatpickr('#eventEndsAt', {
+        ...shared,
+        onChange(selectedDates) {
+            if (!eventStartsPicker) return;
+            if (selectedDates?.[0]) {
+                eventStartsPicker.set('maxDate', selectedDates[0]);
+            } else {
+                eventStartsPicker.set('maxDate', null);
+            }
+        }
+    });
+}
+
 function resetEventForm() {
     const idEl = document.getElementById('eventEditId');
     const titleEl = document.getElementById('eventTitle');
-    const startsEl = document.getElementById('eventStartsAt');
-    const endsEl = document.getElementById('eventEndsAt');
     const rulesEl = document.getElementById('eventRules');
     const prizesEl = document.getElementById('eventPrizes');
     const pubEl = document.getElementById('eventPublished');
     const saveBtn = document.getElementById('eventSaveBtn');
     if (idEl) idEl.value = '';
     if (titleEl) titleEl.value = '';
-    if (startsEl) startsEl.value = '';
-    if (endsEl) endsEl.value = '';
+    setEventDatetimeValue(eventStartsPicker, null);
+    setEventDatetimeValue(eventEndsPicker, null);
+    if (eventStartsPicker) eventStartsPicker.set('maxDate', null);
+    if (eventEndsPicker) eventEndsPicker.set('minDate', null);
     if (rulesEl) rulesEl.value = adminEventDefaults.rules || '';
     if (prizesEl) prizesEl.value = adminEventDefaults.prizes || '';
     if (pubEl) pubEl.checked = true;
@@ -9056,10 +9143,15 @@ function resetEventForm() {
 
 function fillEventForm(event) {
     if (!event) return;
+    initEventDatePickers();
     document.getElementById('eventEditId').value = event.id;
     document.getElementById('eventTitle').value = event.title || '';
-    document.getElementById('eventStartsAt').value = toDatetimeLocalValue(event.startsAt);
-    document.getElementById('eventEndsAt').value = toDatetimeLocalValue(event.endsAt);
+    const startsLocal = toDatetimeLocalValue(event.startsAt);
+    const endsLocal = toDatetimeLocalValue(event.endsAt);
+    setEventDatetimeValue(eventStartsPicker, startsLocal || null);
+    setEventDatetimeValue(eventEndsPicker, endsLocal || null);
+    if (eventStartsPicker && startsLocal) eventEndsPicker?.set('minDate', startsLocal);
+    if (eventEndsPicker && endsLocal) eventStartsPicker?.set('maxDate', endsLocal);
     document.getElementById('eventRules').value = event.rules || '';
     document.getElementById('eventPrizes').value = event.prizes || '';
     document.getElementById('eventPublished').checked = event.isPublished !== false;
@@ -9188,14 +9280,12 @@ async function loadAdminEvents() {
 async function saveAdminEvent(ev) {
     ev.preventDefault();
     const id = document.getElementById('eventEditId')?.value || '';
+    const startsLocal = getEventDatetimeValue('eventStartsAt');
+    const endsLocal = getEventDatetimeValue('eventEndsAt');
     const payload = {
         title: document.getElementById('eventTitle')?.value?.trim() || '',
-        startsAt: document.getElementById('eventStartsAt')?.value
-            ? new Date(document.getElementById('eventStartsAt').value).toISOString()
-            : null,
-        endsAt: document.getElementById('eventEndsAt')?.value
-            ? new Date(document.getElementById('eventEndsAt').value).toISOString()
-            : null,
+        startsAt: startsLocal ? new Date(startsLocal).toISOString() : null,
+        endsAt: endsLocal ? new Date(endsLocal).toISOString() : null,
         rules: document.getElementById('eventRules')?.value || '',
         prizes: document.getElementById('eventPrizes')?.value || '',
         isPublished: !!document.getElementById('eventPublished')?.checked
