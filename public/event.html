@@ -116,38 +116,6 @@
             font-size: 0.9rem;
         }
 
-        .event-prizes {
-            border: 1px solid color-mix(in srgb, #0ea5e9 28%, var(--border-light));
-            border-left: 3px solid #0284c7;
-            border-radius: 12px;
-            background: color-mix(in srgb, #0ea5e9 7%, var(--card-bg));
-            padding: 0.8rem 0.95rem;
-            display: grid;
-            gap: 0.4rem;
-        }
-        .event-prizes-label {
-            margin: 0;
-            font-size: 0.72rem;
-            font-weight: 750;
-            letter-spacing: 0.07em;
-            text-transform: uppercase;
-            color: #0369a1;
-        }
-        .event-prizes-title {
-            margin: 0;
-            font-size: 1rem;
-            font-weight: 750;
-            letter-spacing: -0.02em;
-        }
-        .event-prizes-text {
-            margin: 0;
-            white-space: pre-wrap;
-            font-family: inherit;
-            font-size: 0.9rem;
-            line-height: 1.45;
-            color: var(--text-color);
-        }
-
         .event-me {
             display: flex;
             flex-wrap: wrap;
@@ -296,12 +264,6 @@
                 </div>
             </section>
 
-            <section class="event-prizes" id="eventPrizesBox" aria-label="Вознаграждения">
-                <p class="event-prizes-label">Вознаграждения</p>
-                <h2 class="event-prizes-title">Призовой фонд</h2>
-                <pre class="event-prizes-text" id="eventPrizes">Загрузка…</pre>
-            </section>
-
             <div class="event-me" id="eventMeBox" hidden>
                 <div>Место <strong id="eventMeRank">—</strong> · Очки <strong id="eventMeScore">0</strong></div>
                 <div class="event-me-hint">Очки только во время ивента · уникальные правильные ответы</div>
@@ -343,7 +305,7 @@
     </div>
 </main>
 
-<script src="app.js?v=20261216o"></script>
+<script src="app.js?v=20261217b"></script>
 <script>
 (function () {
     const API = '/api';
@@ -436,7 +398,6 @@
             `${start} — ${end} · общий рейтинг для всех факультетов и курсов`;
         document.getElementById('eventStatusPills').innerHTML = statusPill(event.status);
         document.getElementById('eventRules').textContent = event.rules || '—';
-        document.getElementById('eventPrizes').textContent = event.prizes || 'Призы уточняются организаторами';
         const solveBtn = document.getElementById('eventSolveBtn');
         if (solveBtn) {
             solveBtn.style.display = '';
@@ -496,8 +457,7 @@
             const event = curData.event;
             if (!event) {
                 document.getElementById('eventTitle').textContent = 'Ивентов пока нет';
-                document.getElementById('eventLead').textContent = 'Когда админ запустит конкурс, здесь появятся правила, призы и рейтинг.';
-                document.getElementById('eventPrizes').textContent = '—';
+                document.getElementById('eventLead').textContent = 'Когда админ запустит конкурс, здесь появятся правила и рейтинг.';
                 return;
             }
             renderEvent(event);
