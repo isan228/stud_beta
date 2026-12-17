@@ -17,7 +17,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <meta name="theme-color" content="#2563eb">
     <title>Рейтинг - stud.kg</title>
-    <link rel="stylesheet" href="styles.css?v=20261215i">
+    <link rel="stylesheet" href="styles.css?v=20261217c">
     <style>
         body.rating-body {
             min-height: 100vh;
@@ -848,24 +848,32 @@
                 emptyEl.style.display = 'none';
                 renderPodium(list);
 
-                var html = '<table class="rating-table"><thead><tr>' +
-                    '<th>Место</th><th>Никнейм</th><th>Правильных</th><th>Вопросов</th><th>Тестов</th><th>Точность</th>' +
-                    '</tr></thead><tbody>';
-                list.forEach(function(row) {
-                    var rankClass = row.rank === 1 ? ' top1' : (row.rank === 2 ? ' top2' : (row.rank === 3 ? ' top3' : ''));
-                    var isMe = myId != null && Number(row.userId) === myId;
-                    html += '<tr' + (isMe ? ' class="is-me"' : '') + '>' +
-                        '<td class="rating-rank' + rankClass + '">#' + row.rank + '</td>' +
-                        '<td class="rating-user">' + esc(row.username || '—') + (isMe ? ' <span style="color:var(--primary-color);font-size:0.82rem;">· вы</span>' : '') + '</td>' +
-                        '<td class="rating-num">' + row.correctAnswers + '</td>' +
-                        '<td class="rating-num">' + row.totalQuestionsAnswered + '</td>' +
-                        '<td class="rating-num">' + row.totalTestsCompleted + '</td>' +
-                        '<td><span class="rating-acc">' + row.accuracy + '%</span></td>' +
-                        '</tr>';
+                // Топ-3 только на подиуме; в таблице — сквозная нумерация с #4
+                var rest = list.filter(function(row) {
+                    return Number(row.rank) > 3;
                 });
-                html += '</tbody></table>';
-                tableWrap.innerHTML = html;
-                tableWrap.style.display = 'block';
+                if (rest.length) {
+                    var html = '<table class="rating-table"><thead><tr>' +
+                        '<th>Место</th><th>Никнейм</th><th>Правильных</th><th>Вопросов</th><th>Тестов</th><th>Точность</th>' +
+                        '</tr></thead><tbody>';
+                    rest.forEach(function(row) {
+                        var isMe = myId != null && Number(row.userId) === myId;
+                        html += '<tr' + (isMe ? ' class="is-me"' : '') + '>' +
+                            '<td class="rating-rank">#' + row.rank + '</td>' +
+                            '<td class="rating-user">' + esc(row.username || '—') + (isMe ? ' <span style="color:var(--primary-color);font-size:0.82rem;">· вы</span>' : '') + '</td>' +
+                            '<td class="rating-num">' + row.correctAnswers + '</td>' +
+                            '<td class="rating-num">' + row.totalQuestionsAnswered + '</td>' +
+                            '<td class="rating-num">' + row.totalTestsCompleted + '</td>' +
+                            '<td><span class="rating-acc">' + row.accuracy + '%</span></td>' +
+                            '</tr>';
+                    });
+                    html += '</tbody></table>';
+                    tableWrap.innerHTML = html;
+                    tableWrap.style.display = 'block';
+                } else {
+                    tableWrap.innerHTML = '';
+                    tableWrap.style.display = 'none';
+                }
 
                 if (myRankCard) {
                     if (myEntry) {
