@@ -108,24 +108,6 @@
                     <a href="/usmle" class="btn btn-large btn-secondary" id="heroUsmleBtn">USMLE</a>
                 </div>
             </div>
-
-            <section id="homeEventPromo" class="home-event-promo" hidden aria-live="polite">
-                <div class="home-event-promo-inner">
-                    <div class="home-event-promo-copy">
-                        <p class="home-event-promo-badge" id="homeEventBadge">Ивент</p>
-                        <h2 class="home-event-promo-title" id="homeEventTitle">—</h2>
-                        <p class="home-event-promo-lead" id="homeEventLead">На STUD.KG стартует конкурс</p>
-                    </div>
-                    <div class="home-event-promo-aside">
-                        <div class="home-event-promo-timer" id="homeEventTimer" hidden>
-                            <span class="home-event-promo-timer-label" id="homeEventTimerLabel">До начала</span>
-                            <span class="home-event-promo-timer-value" id="homeEventTimerValue">—</span>
-                        </div>
-                        <a href="/event#rules" class="btn btn-large home-event-promo-btn is-disabled" id="homeEventBtn" aria-disabled="true" tabindex="-1">Перейти к ивенту</a>
-                        <a href="/event#rules" class="home-event-promo-rules-link" id="homeEventRulesLink">Правила и вознаграждения</a>
-                    </div>
-                </div>
-            </section>
         </div>
 
         <section id="homeStudentHub" class="home-hub" hidden>
@@ -268,7 +250,7 @@
         </div>
     </div>
 
-    <script defer src="app.js?v=20261216f"></script>
+    <script defer src="app.js?v=20261217a"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             initTheme();
@@ -277,7 +259,6 @@
 
             // Вторичные данные главной — после первого paint / idle
             const bootSecondary = () => {
-                if (typeof loadHomepageEventPromo === 'function') loadHomepageEventPromo();
                 if (typeof loadHomepageTests === 'function') loadHomepageTests();
                 if (typeof loadHomepageStats === 'function') loadHomepageStats();
             };
