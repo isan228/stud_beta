@@ -17,6 +17,21 @@ function parseOptionalUserId(req) {
   }
 }
 
+/** Активный вуз «КГМА» — общий рейтинг для гостей и пользователей без подписки */
+function resolveKgmaUniversityId(universities) {
+  const list = Array.isArray(universities) ? universities : [];
+  const kgma = list.find((u) => {
+    const shortName = String(u.shortName || '').trim().toUpperCase();
+    const name = String(u.name || '').trim().toLowerCase();
+    return shortName === 'КГМА'
+      || shortName === 'KGMA'
+      || name.includes('кыргызская государственная медицинская')
+      || name.includes('кгма');
+  });
+  if (kgma) return Number(kgma.id);
+  return list[0] ? Number(list[0].id) : null;
+}
+
 function buildLeaderboardFromRows(rows) {
   const byUser = new Map();
   rows.forEach((row) => {
@@ -229,10 +244,20 @@ router.get('/leaderboard', async (req, res) => {
     const currentUserId = parseOptionalUserId(req);
     let currentUserUniversityId = null;
     let myDirection = null;
+    let hasUniversitySubscription = false;
 
     if (currentUserId) {
       const me = await User.findByPk(currentUserId, {
-        attributes: ['id', 'universityId', 'facultyId', 'course'],
+        attributes: [
+          'id',
+          'universityId',
+          'facultyId',
+          'course',
+          'subscriptionEndDate',
+          'email',
+          'username',
+          'isUgc'
+        ],
         include: [{
           model: Faculty,
           as: 'Faculty',
@@ -241,6 +266,14 @@ router.get('/leaderboard', async (req, res) => {
         }]
       });
       currentUserUniversityId = me?.universityId || null;
+      if (me) {
+        try {
+          const { userHasUniversityAccess } = require('../utils/adminUserAccess');
+          hasUniversitySubscription = !!(await userHasUniversityAccess(me));
+        } catch (_) {
+          hasUniversitySubscription = false;
+        }
+      }
       if (
         me?.universityId
         && me?.facultyId
@@ -262,13 +295,20 @@ router.get('/leaderboard', async (req, res) => {
       attributes: ['id', 'name', 'shortName'],
       order: [['shortName', 'ASC'], ['name', 'ASC']]
     });
+    const kgmaUniversityId = resolveKgmaUniversityId(universities);
 
     let scope = String(req.query.scope || '').toLowerCase();
     let universityId = parseInt(req.query.universityId, 10);
 
     if (scope !== 'usmle' && scope !== 'university' && scope !== 'direction') {
-      // По умолчанию: вуз пользователя, иначе USMLE
-      if (currentUserUniversityId) {
+      // С подпиской — свой вуз; без подписки / гости — общий рейтинг КГМА
+      if (hasUniversitySubscription && currentUserUniversityId) {
+        scope = 'university';
+        universityId = Number(currentUserUniversityId);
+      } else if (kgmaUniversityId) {
+        scope = 'university';
+        universityId = Number(kgmaUniversityId);
+      } else if (currentUserUniversityId) {
         scope = 'university';
         universityId = Number(currentUserUniversityId);
       } else {
@@ -307,8 +347,11 @@ router.get('/leaderboard', async (req, res) => {
 
     if (scope === 'university' || scope === 'direction') {
       if (!Number.isFinite(universityId) || universityId <= 0) {
-        universityId = currentUserUniversityId
-          || (universities[0] ? Number(universities[0].id) : null);
+        universityId = (hasUniversitySubscription && currentUserUniversityId)
+          ? Number(currentUserUniversityId)
+          : (kgmaUniversityId
+            || currentUserUniversityId
+            || (universities[0] ? Number(universities[0].id) : null));
       }
       if (!Number.isFinite(universityId) || universityId <= 0) {
         return res.json(emptyPayload({

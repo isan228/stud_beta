@@ -735,11 +735,35 @@
                 return [uni, fac, course].filter(Boolean).join(' · ');
             }
 
+            function isKgmaUniversity(u) {
+                if (!u) return false;
+                var shortName = String(u.shortName || '').trim().toUpperCase();
+                var name = String(u.name || '').trim().toLowerCase();
+                return shortName === 'КГМА'
+                    || shortName === 'KGMA'
+                    || name.indexOf('кгма') !== -1
+                    || name.indexOf('кыргызская государственная медицинская') !== -1;
+            }
+
             function renderTabs() {
                 if (!tabsEl) return;
-                var html = '<button type="button" class="rating-tab is-usmle' +
-                    (state.scope === 'usmle' ? ' is-active' : '') +
-                    '" data-scope="usmle">USMLE</button>';
+                var html = '';
+
+                // КГМА — первой вкладкой (общий рейтинг вуза), особенно для пользователей без подписки
+                var unis = (state.universities || []).slice();
+                unis.sort(function(a, b) {
+                    var aKgma = isKgmaUniversity(a) ? 0 : 1;
+                    var bKgma = isKgmaUniversity(b) ? 0 : 1;
+                    if (aKgma !== bKgma) return aKgma - bKgma;
+                    return String(uniLabel(a)).localeCompare(String(uniLabel(b)), 'ru');
+                });
+
+                unis.forEach(function(u) {
+                    var active = state.scope === 'university' && Number(state.universityId) === Number(u.id);
+                    html += '<button type="button" class="rating-tab' + (active ? ' is-active' : '') +
+                        '" data-scope="university" data-university-id="' + u.id + '">' +
+                        esc(uniLabel(u)) + '</button>';
+                });
 
                 if (state.myDirection) {
                     html += '<button type="button" class="rating-tab is-direction' +
@@ -747,12 +771,10 @@
                         '" data-scope="direction">' + esc(directionTabLabel(state.myDirection)) + '</button>';
                 }
 
-                (state.universities || []).forEach(function(u) {
-                    var active = state.scope === 'university' && Number(state.universityId) === Number(u.id);
-                    html += '<button type="button" class="rating-tab' + (active ? ' is-active' : '') +
-                        '" data-scope="university" data-university-id="' + u.id + '">' +
-                        esc(uniLabel(u)) + '</button>';
-                });
+                html += '<button type="button" class="rating-tab is-usmle' +
+                    (state.scope === 'usmle' ? ' is-active' : '') +
+                    '" data-scope="usmle">USMLE</button>';
+
                 tabsEl.innerHTML = html;
                 tabsEl.querySelectorAll('.rating-tab').forEach(function(btn) {
                     btn.addEventListener('click', function() {
